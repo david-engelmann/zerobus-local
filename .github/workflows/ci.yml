@@ -75,8 +75,6 @@ jobs:
           git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
           git checkout --detach FETCH_HEAD
       - uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          arguments: check
 
   vcr-and-leak-check:
     name: Offline VCR Audit & Secret Leak Scan
