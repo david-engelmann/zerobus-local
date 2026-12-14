@@ -17,7 +17,13 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install system dependencies (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
@@ -43,7 +49,13 @@ jobs:
     name: MSRV Check (1.95.0)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
       - uses: dtolnay/rust-toolchain@1.95.0
@@ -55,7 +67,13 @@ jobs:
     name: Supply Chain (cargo-deny)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - uses: EmbarkStudios/cargo-deny-action@v2
         with:
           arguments: check
@@ -64,7 +82,13 @@ jobs:
     name: Offline VCR Audit & Secret Leak Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256)
+        run: |
+          git init --object-format=sha256
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
       - uses: dtolnay/rust-toolchain@stable
