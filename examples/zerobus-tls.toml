@@ -1,0 +1,45 @@
+[server]
+bind_grpc = "127.0.0.1:50051"
+bind_http = "127.0.0.1:8080"
+bind_otlp = "127.0.0.1:4317"
+bind_kafka = "127.0.0.1:9092"
+bind_mqtt = "127.0.0.1:1883"
+
+[server.tls]
+enabled = true
+cert_path = "certs/server.pem"
+key_path = "certs/server.key"
+client_ca_path = "certs/ca.pem"
+require_client_cert = true
+
+[storage]
+root = "./.zerobus-data"
+flush_interval_ms = 500
+max_batch_rows = 10000
+
+[auth]
+issuer = "https://localhost:8080/oidc/v1/token"
+jwt_secret = "dev-only-local-signing-secret-change-me"
+require_auth = true
+
+[[principals]]
+client_id = "sp-agent-ingest"
+client_secret = "local-dev-secret"
+grants = [
+  "USE_CATALOG:main",
+  "USE_SCHEMA:main.telemetry",
+  "MODIFY:main.telemetry.events",
+  "SELECT:main.telemetry.events",
+  "MODIFY:main.telemetry.otel_traces",
+  "SELECT:main.telemetry.otel_traces",
+]
+
+[[tables]]
+full_name = "main.telemetry.events"
+format = "delta"
+schema_sql = "examples/schema.sql"
+
+[[tables]]
+full_name = "main.telemetry.otel_traces"
+format = "delta"
+otlp_traces = true

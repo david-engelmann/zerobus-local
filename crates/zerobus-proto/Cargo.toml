@@ -1,0 +1,30 @@
+[package]
+name = "zerobus-proto"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/zerobus-proto"
+readme = "../../README.md"
+description = "Wire contracts, official Zerobus v3.3.0 Protobuf definitions, Unity Catalog metadata schemas, and Arrow Flight framing for zerobusd."
+keywords = ["databricks", "zerobus", "protobuf", "delta-lake", "arrow"]
+categories = ["api-bindings", "encoding"]
+
+[dependencies]
+arrow.workspace = true
+prost.workspace = true
+prost-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tonic.workspace = true
+tonic-prost.workspace = true
+tonic-types.workspace = true
+
+[build-dependencies]
+tonic-prost-build.workspace = true
+
+[dev-dependencies]
+prost-reflect.workspace = true
+proptest.workspace = true

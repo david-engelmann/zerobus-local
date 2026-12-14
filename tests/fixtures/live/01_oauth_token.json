@@ -1,0 +1,223 @@
+{
+  "version": "1",
+  "description": "OAuth 2.0 /oidc/v1/token capture from https://[REDACTED_WORKSPACE]",
+  "interactions": [
+    {
+      "name": "oauth-client-credentials-success",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/oidc/v1/token",
+        "headers": {
+          "authorization": "Basic [REDACTED]",
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "body": {
+          "authorization_details": "[{\"object_full_path\":\"workspace\",\"object_type\":\"CATALOG\",\"privileges\":[\"USE CATALOG\"],\"type\":\"unity_catalog_privileges\"},{\"object_full_path\":\"workspace.zerobus_vcr_capture\",\"object_type\":\"SCHEMA\",\"privileges\":[\"USE SCHEMA\"],\"type\":\"unity_catalog_privileges\"},{\"object_full_path\":\"workspace.zerobus_vcr_capture.events\",\"object_type\":\"TABLE\",\"operations\":[\"zerobuswrite\"],\"privileges\":[\"SELECT\",\"MODIFY\"],\"type\":\"unity_catalog_privileges\"}]",
+          "client_id": "b2603f99-0931-4ea8-98bb-4b45d3185d31",
+          "client_secret": "[REDACTED]",
+          "grant_type": "client_credentials",
+          "resource": "api://databricks/workspaces/7474650857898981/zerobusDirectWriteApi",
+          "scope": "all-apis"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "alt-svc": "clear",
+          "cache-control": "no-store",
+          "content-length": "4431",
+          "content-type": "application/json; charset=UTF-8",
+          "date": "Sun, 13 Dec 2026 20:25:47 GMT",
+          "pragma": "no-cache",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"8a386312-1c29-4a85-9192-3cd58f2dfeb1\", client_protocol;dur=0;desc=\"HTTP/2\", request_ttfb_msec;dur=235",
+          "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+          "vary": "Accept-Encoding",
+          "x-content-type-options": "nosniff",
+          "x-databricks-org-id": "[REDACTED]",
+          "x-request-id": "8a386312-1c29-4a85-9192-3cd58f2dfeb1"
+        },
+        "body": {
+          "access_token": "[REDACTED]",
+          "authorization_details": [
+            {
+              "object_full_path": "workspace",
+              "object_type": "CATALOG",
+              "privileges": [
+                "USE CATALOG"
+              ],
+              "type": "unity_catalog_privileges"
+            },
+            {
+              "object_full_path": "workspace.zerobus_vcr_capture",
+              "object_type": "SCHEMA",
+              "privileges": [
+                "USE SCHEMA"
+              ],
+              "type": "unity_catalog_privileges"
+            },
+            {
+              "object_full_path": "workspace.zerobus_vcr_capture.events",
+              "object_type": "TABLE",
+              "operations": [
+                "zerobuswrite"
+              ],
+              "privileges": [
+                "SELECT",
+                "MODIFY"
+              ],
+              "type": "unity_catalog_privileges"
+            }
+          ],
+          "expires_in": 3600,
+          "scope": "all-apis",
+          "token_type": "Bearer"
+        }
+      },
+      "extra": {
+        "jwt_claims_shape": {
+          "aud": [
+            "workspaces/7474650857898981/zerobusDirectWriteApi"
+          ],
+          "authorization_details": [
+            {
+              "object_full_path": "workspace",
+              "object_type": "CATALOG",
+              "privileges": [
+                "USE CATALOG"
+              ],
+              "type": "unity_catalog_privileges"
+            },
+            {
+              "object_full_path": "workspace.zerobus_vcr_capture",
+              "object_type": "SCHEMA",
+              "privileges": [
+                "USE SCHEMA"
+              ],
+              "type": "unity_catalog_privileges"
+            },
+            {
+              "object_full_path": "workspace.zerobus_vcr_capture.events",
+              "object_type": "TABLE",
+              "operations": [
+                "zerobuswrite"
+              ],
+              "privileges": [
+                "SELECT",
+                "MODIFY"
+              ],
+              "type": "unity_catalog_privileges"
+            }
+          ],
+          "client_id": "b2603f99-0931-4ea8-98bb-4b45d3185d31",
+          "exp": 1797197147,
+          "iat": 1797193547,
+          "idm": "[REDACTED]",
+          "iss": "[REDACTED]",
+          "jti": "[REDACTED]",
+          "pctx": "[REDACTED]",
+          "private_metadata": "[REDACTED]",
+          "scope": "all-apis",
+          "sub": "[REDACTED]"
+        }
+      }
+    },
+    {
+      "name": "oauth-workspace-scoped-success",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/oidc/v1/token",
+        "headers": {
+          "authorization": "Basic [REDACTED]",
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "body": {
+          "client_id": "b2603f99-0931-4ea8-98bb-4b45d3185d31",
+          "client_secret": "[REDACTED]",
+          "grant_type": "client_credentials",
+          "scope": "all-apis"
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "alt-svc": "clear",
+          "cache-control": "no-store",
+          "content-length": "1282",
+          "content-type": "application/json; charset=UTF-8",
+          "date": "Sun, 13 Dec 2026 20:25:47 GMT",
+          "pragma": "no-cache",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"d1548cf5-9eb6-4b0f-800f-68ea70cc4140\", client_protocol;dur=0;desc=\"HTTP/2\", request_ttfb_msec;dur=109",
+          "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+          "vary": "Accept-Encoding",
+          "x-content-type-options": "nosniff",
+          "x-databricks-org-id": "[REDACTED]",
+          "x-request-id": "d1548cf5-9eb6-4b0f-800f-68ea70cc4140"
+        },
+        "body": {
+          "access_token": "[REDACTED]",
+          "expires_in": 3600,
+          "scope": "all-apis",
+          "token_type": "Bearer"
+        }
+      }
+    },
+    {
+      "name": "oauth-bad-secret-401",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/oidc/v1/token",
+        "headers": {
+          "authorization": "Basic [REDACTED]",
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "body": {
+          "client_id": "b2603f99-0931-4ea8-98bb-4b45d3185d31",
+          "client_secret": "[REDACTED]",
+          "grant_type": "client_credentials"
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {},
+        "body": {
+          "error": "invalid_client",
+          "error_description": "Client authentication failed",
+          "error_id": "774b65af-7c0b-4163-91c2-0c6fd39f74ed"
+        }
+      }
+    },
+    {
+      "name": "oauth-missing-modify-denied",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/oidc/v1/token",
+        "headers": {
+          "authorization": "Basic [REDACTED]",
+          "content-type": "application/x-www-form-urlencoded"
+        },
+        "body": {
+          "authorization_details": "[{\"object_full_path\":\"workspace\",\"object_type\":\"CATALOG\",\"privileges\":[\"USE CATALOG\"],\"type\":\"unity_catalog_privileges\"},{\"object_full_path\":\"workspace.zerobus_vcr_capture\",\"object_type\":\"SCHEMA\",\"privileges\":[\"USE SCHEMA\"],\"type\":\"unity_catalog_privileges\"},{\"object_full_path\":\"workspace.zerobus_vcr_capture.events\",\"object_type\":\"TABLE\",\"operations\":[\"zerobuswrite\"],\"privileges\":[\"SELECT\",\"MODIFY\"],\"type\":\"unity_catalog_privileges\"}]",
+          "client_id": "7aecbdf3-54e7-4751-ad91-7b87416073c3",
+          "client_secret": "[REDACTED]",
+          "grant_type": "client_credentials",
+          "scope": "all-apis"
+        }
+      },
+      "response": {
+        "status": 401,
+        "headers": {},
+        "body": {
+          "error": "invalid_authorization_details",
+          "error_description": "User is not authorized to the requested authorizations",
+          "request_id": "a819cd41-a48f-493d-8e41-32186ac10fed"
+        }
+      }
+    }
+  ]
+}

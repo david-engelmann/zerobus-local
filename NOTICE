@@ -1,0 +1,10 @@
+zerobus-local (`zerobusd`)
+Copyright (c) 2026 zerobus-local contributors (MIT License)
+
+This project includes third-party protocol definitions:
+
+- `crates/zerobus-proto/proto/zerobus_service.proto`
+  Source: https://github.com/databricks/zerobus-sdk/blob/main/rust/sdk/zerobus_service.proto
+  Package: `databricks-zerobus-ingest-sdk` v3.3.0
+  Copyright Databricks, Inc.
+  Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0).

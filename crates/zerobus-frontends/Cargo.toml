@@ -1,0 +1,54 @@
+[package]
+name = "zerobus-frontends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/zerobus-frontends"
+readme = "../../README.md"
+description = "gRPC, Arrow Flight, REST/UC, OTLP, Kafka producer, and MQTT v5 protocol frontends for zerobusd."
+keywords = ["databricks", "zerobus", "grpc", "arrow-flight", "otlp"]
+categories = ["network-programming", "web-programming"]
+
+[dependencies]
+zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.1.0", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.1.0", path = "../zerobus-sink" }
+zerobus-vcr = { version = "0.1.0", path = "../zerobus-vcr" }
+arrow.workspace = true
+arrow-flight.workspace = true
+axum.workspace = true
+base64.workspace = true
+bytes.workspace = true
+flate2.workspace = true
+futures.workspace = true
+hex.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+prost.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_urlencoded.workspace = true
+snap.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+tower.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zstd.workspace = true
+
+[dev-dependencies]
+databricks-zerobus-ingest-sdk = { version = "3.3", features = ["testing"] }
+deltalake.workspace = true
+prost-types.workspace = true
+rdkafka = { version = "0.37", features = ["cmake-build"] }
+proptest.workspace = true
+reqwest.workspace = true
+rumqttc = { version = "0.25", default-features = false }
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true

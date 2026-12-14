@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zerobus-local — Console</title>
+  <style>
+    :root {
+      --bg: #0b101b;
+      --panel: #131b2e;
+      --panel-alt: #18233b;
+      --border: #263554;
+      --text: #e6edf7;
+      --muted: #8fa3c4;
+      --accent: #ff5a36;
+      --accent-hover: #ff7354;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --code-bg: #080c15;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.05rem; }
+    .brand-badge {
+      background: var(--accent);
+      color: #fff;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .nav-links { display: flex; align-items: center; gap: 10px; font-size: 0.85rem; }
+    .nav-links a { color: var(--muted); text-decoration: none; border: 1px solid var(--border); padding: 4px 10px; border-radius: 6px; }
+    .nav-links a:hover { color: var(--text); border-color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--panel-alt);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(34,197,94,0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(245,158,11,0.35); }
+    .pill.err { color: var(--err); border-color: rgba(239,68,68,0.35); }
+    main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 36px; display: grid; gap: 18px; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .metric-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    }
+    .metric-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .metric-val { font-size: 1.65rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .two-col { display: grid; grid-template-columns: 360px 1fr; gap: 18px; align-items: start; }
+    .two-col > * { min-width: 0; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px; min-width: 0;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1rem; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--code-bg); color: var(--text);
+      border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+      font-family: inherit; font-size: 0.88rem;
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; min-height: 128px; resize: vertical; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 6px;
+      padding: 8px 14px; font-weight: 600; font-size: 0.84rem;
+      background: var(--panel-alt); color: var(--text);
+    }
+    button:hover { border-color: var(--muted); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.primary:hover { background: var(--accent-hover); }
+    button.tab-active { border-color: var(--accent); background: rgba(255,90,54,0.16); color: #fff; }
+    .table-list { display: grid; gap: 8px; margin-top: 8px; }
+    .table-item {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-alt); cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    }
+    .table-item.active { border-color: var(--accent); background: rgba(255,90,54,0.12); }
+    .schema-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+    .col-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.76rem; background: var(--code-bg); border: 1px solid var(--border);
+      padding: 3px 8px; border-radius: 5px;
+    }
+    .data-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--code-bg); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); background: var(--panel-alt); font-weight: 600; }
+    pre.result, pre.snippet {
+      margin: 12px 0 0; padding: 10px 12px; border-radius: 6px; background: var(--code-bg);
+      border: 1px solid var(--border); font-size: 0.79rem; max-width: 100%; overflow-x: auto; white-space: pre;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    pre.result { white-space: pre-wrap; }
+    pre.result.ok { border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
+    pre.result.err { border-color: rgba(239,68,68,0.45); color: #fecaca; }
+    .endpoints-bar {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+      align-items: center; font-size: 0.8rem;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .hint { color: var(--muted); font-size: 0.75rem; margin-top: 4px; }
+    footer {
+      max-width: 1280px; margin: 0 auto 32px; padding: 0 24px;
+      color: var(--muted); font-size: 0.78rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-badge">zerobusd</span>
+      <span>Zerobus Local Ingest Console</span>
+      <span id="version-pill" class="pill">v0.1.0</span>
+    </div>
+    <div class="nav-links">
+      <span id="health-pill" class="pill ok">READY</span>
+      <span id="fault-pill" class="pill">Fault: None</span>
+      <a href="/metrics" target="_blank">/metrics</a>
+      <a href="/readyz" target="_blank">/readyz</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="metrics-grid">
+      <div class="metric-card"><div class="metric-label">Rows Committed</div><div class="metric-val" id="m-rows">0</div></div>
+      <div class="metric-card"><div class="metric-label">Delta Commits</div><div class="metric-val" id="m-commits">0</div></div>
+      <div class="metric-card"><div class="metric-label">Ingest Requests</div><div class="metric-val" id="m-reqs">0</div></div>
+      <div class="metric-card"><div class="metric-label">Schema Rejections</div><div class="metric-val" id="m-schema">0</div></div>
+      <div class="metric-card"><div class="metric-label">Auth / RBAC Denials</div><div class="metric-val" id="m-auth">0</div></div>
+      <div class="metric-card"><div class="metric-label">Active gRPC Streams</div><div class="metric-val" id="m-streams">0</div></div>
+    </section>
+
+    <section class="endpoints-bar" id="endpoints-bar">
+      <span class="muted" style="font-weight:600; text-transform:uppercase; font-size:0.74rem; letter-spacing:0.04em;">Live Frontends:</span>
+      <span class="col-tag" id="ep-grpc">gRPC: —</span>
+      <span class="col-tag" id="ep-flight">Arrow Flight: —</span>
+      <span class="col-tag" id="ep-http">REST / UC: —</span>
+      <span class="col-tag" id="ep-otlp">OTLP gRPC: —</span>
+      <span class="col-tag" id="ep-kafka">Kafka (ext): —</span>
+      <span class="col-tag" id="ep-mqtt">MQTT v5 (ext): —</span>
+    </section>
+
+    <section class="two-col">
+      <div style="display:grid; gap:18px;">
+        <div class="card">
+          <h2>
+            <span>OAuth 2.0 Sign-In</span>
+            <span id="auth-pill" class="pill warn">Signed Out</span>
+          </h2>
+          <p class="muted" style="margin-top:0;">Authenticate via <code>POST /oidc/v1/token</code> to mint a scoped Bearer JWT.</p>
+          <label for="client-id">Client ID</label>
+          <input id="client-id" value="sp-agent-ingest" />
+          <label for="client-secret">Client Secret</label>
+          <input id="client-secret" type="password" value="local-dev-secret" />
+          <div class="hint">Pre-filled with <code>examples/zerobus.toml</code> dev-only credentials for local testing.</div>
+          <div class="btn-row">
+            <button id="btn-signin" class="primary" type="button">Sign In</button>
+            <button id="btn-signout" type="button">Sign Out</button>
+          </div>
+          <div id="auth-status" class="muted" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Unity Catalog Tables</h2>
+          <div id="table-list" class="table-list">
+            <div class="muted">Sign in to load Unity Catalog tables.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Quickstart Snippet</span>
+            <button id="btn-copy-snippet" type="button">Copy</button>
+          </h2>
+          <div class="btn-row" style="margin-top:0;">
+            <button id="tab-sdk" class="tab-active" type="button">Rust SDK (v3.3)</button>
+            <button id="tab-curl" type="button">curl REST v1</button>
+          </div>
+          <pre id="quickstart-snippet" class="snippet"></pre>
+        </div>
+      </div>
+
+      <div style="display:grid; gap:18px;">
+        <div class="card">
+          <h2>
+            <span id="selected-table-title">Table Inspector</span>
+            <button id="btn-refresh-preview" type="button">Refresh Preview</button>
+          </h2>
+          <div id="table-meta" class="muted">Select a Unity Catalog table to inspect its ACID Delta state.</div>
+          <div id="schema-tags" class="schema-tags"></div>
+          <div class="data-wrap" id="preview-wrap">
+            <table>
+              <thead id="preview-head"></thead>
+              <tbody id="preview-body"><tr><td class="muted">No rows loaded yet.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Interactive Ingest Tester</h2>
+          <label for="ingest-mode">REST Endpoint</label>
+          <select id="ingest-mode">
+            <option value="v1" selected>POST /zerobus/v1/tables/{table}/insert (Databricks REST v1)</option>
+            <option value="v2">POST /api/2.0/zerobus/tables/{table}/records (Records batch)</option>
+          </select>
+          <label for="ingest-table">Target Table</label>
+          <input id="ingest-table" value="main.telemetry.events" />
+          <label for="ingest-payload">JSON Records Payload</label>
+          <textarea id="ingest-payload"></textarea>
+          <div class="btn-row">
+            <button id="btn-ingest" class="primary" type="button">Send Batch</button>
+            <button id="btn-preset-valid" type="button">Load Valid Event</button>
+            <button id="btn-preset-invalid" type="button">Test Schema Rejection</button>
+          </div>
+          <pre id="ingest-result" class="result" style="display:none;"></pre>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>zerobus-local (zerobusd) · Offline ACID Delta Lake ingest daemon</span>
+    <span>Not affiliated with or endorsed by Databricks.</span>
+  </footer>
+
+  <script>
+    let jwtToken = null;
+    let selectedTable = "main.telemetry.events";
+    let eventCounter = 1;
+    let snippetMode = "sdk";
+    let boundEndpoints = {
+      grpc: "127.0.0.1:50051",
+      http: "127.0.0.1:8080"
+    };
+
+    function nowMicros() {
+      return Date.now() * 1000;
+    }
+
+    function validPreset() {
+      const mode = document.getElementById("ingest-mode").value;
+      const row = {
+        event_id: "ui-evt-" + (eventCounter++),
+        agent_id: "console-agent",
+        tool_name: "web_console",
+        latency_ms: 18,
+        verdict: "PASS",
+        event_time: nowMicros()
+      };
+      return JSON.stringify(mode === "v1" ? row : { records: [row] }, null, 2);
+    }
+
+    function invalidPreset() {
+      const mode = document.getElementById("ingest-mode").value;
+      const row = {
+        event_id: "ui-bad-" + (eventCounter++),
+        agent_id: "console-agent",
+        latency_ms: 18,
+        verdict: "PASS",
+        event_time: nowMicros(),
+        bogus_column: "unexpected"
+      };
+      return JSON.stringify(mode === "v1" ? row : { records: [row] }, null, 2);
+    }
+
+    function renderQuickstartSnippet() {
+      const tbl = (document.getElementById("ingest-table").value || selectedTable).trim() || "main.telemetry.events";
+      const grpcAddr = "http://" + boundEndpoints.grpc;
+      const httpAddr = "http://" + boundEndpoints.http;
+      const el = document.getElementById("quickstart-snippet");
+      if (snippetMode === "sdk") {
+        el.textContent =
+`let sdk = ZerobusSdk::builder()
+    .endpoint("${grpcAddr}")
+    .unity_catalog_url("${httpAddr}")
+    .no_tls()
+    .build()?;
+
+let mut stream = sdk.stream_builder()
+    .table("${tbl}")
+    .oauth("sp-agent-ingest", "local-dev-secret")
+    .json()
+    .build()
+    .await?;`;
+      } else {
+        el.textContent =
+`curl -sf ${httpAddr}/zerobus/v1/tables/${tbl}/insert \\
+  -H "Authorization: Bearer $TOKEN" \\
+  -H "Content-Type: application/json" \\
+  -d '{"event_id":"evt-1","agent_id":"cli","tool_name":"curl","latency_ms":5,"verdict":"PASS","event_time":${nowMicros()}}'`;
+      }
+    }
+
+    function clearTableInspector() {
+      document.getElementById("selected-table-title").textContent = "Table Inspector";
+      document.getElementById("table-meta").textContent = "Select a Unity Catalog table to inspect its ACID Delta state.";
+      document.getElementById("schema-tags").replaceChildren();
+      document.getElementById("preview-head").replaceChildren();
+      const body = document.getElementById("preview-body");
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.className = "muted";
+      td.textContent = "No rows loaded yet.";
+      tr.appendChild(td);
+      body.replaceChildren(tr);
+    }
+
+    document.getElementById("ingest-payload").value = validPreset();
+    document.getElementById("btn-preset-valid").onclick = () => {
+      document.getElementById("ingest-payload").value = validPreset();
+    };
+    document.getElementById("btn-preset-invalid").onclick = () => {
+      document.getElementById("ingest-payload").value = invalidPreset();
+    };
+    document.getElementById("ingest-mode").onchange = () => {
+      document.getElementById("ingest-payload").value = validPreset();
+    };
+    document.getElementById("ingest-table").oninput = renderQuickstartSnippet;
+
+    document.getElementById("tab-sdk").onclick = () => {
+      snippetMode = "sdk";
+      document.getElementById("tab-sdk").classList.add("tab-active");
+      document.getElementById("tab-curl").classList.remove("tab-active");
+      renderQuickstartSnippet();
+    };
+    document.getElementById("tab-curl").onclick = () => {
+      snippetMode = "curl";
+      document.getElementById("tab-curl").classList.add("tab-active");
+      document.getElementById("tab-sdk").classList.remove("tab-active");
+      renderQuickstartSnippet();
+    };
+    document.getElementById("btn-copy-snippet").onclick = async () => {
+      const btn = document.getElementById("btn-copy-snippet");
+      const text = document.getElementById("quickstart-snippet").textContent;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+        }
+        btn.textContent = "Copied!";
+      } catch (_) {
+        btn.textContent = "Ready";
+      }
+      setTimeout(() => { btn.textContent = "Copy"; }, 1500);
+    };
+
+    async function refreshStatus() {
+      try {
+        const res = await fetch("/api/2.1/zerobus/status");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.version) {
+          document.getElementById("version-pill").textContent = "v" + data.version;
+        }
+        const m = data.metrics || {};
+        document.getElementById("m-rows").textContent = m.ingest_rows_committed_total ?? 0;
+        document.getElementById("m-commits").textContent = m.delta_commits_total ?? 0;
+        document.getElementById("m-reqs").textContent = m.ingest_requests_total ?? 0;
+        document.getElementById("m-schema").textContent = m.schema_rejections_total ?? 0;
+        document.getElementById("m-auth").textContent = (m.auth_failures_total ?? 0) + (m.rbac_denials_total ?? 0);
+        document.getElementById("m-streams").textContent = m.active_grpc_streams ?? 0;
+        const fp = document.getElementById("fault-pill");
+        fp.textContent = "Fault: " + (data.fault_mode || "None");
+        fp.className = "pill " + (data.fault_mode && data.fault_mode !== "None" ? "warn" : "");
+        if (data.endpoints) {
+          boundEndpoints.grpc = data.endpoints.grpc;
+          boundEndpoints.http = data.endpoints.http;
+          document.getElementById("ep-grpc").textContent = "gRPC: " + data.endpoints.grpc;
+          document.getElementById("ep-flight").textContent = "Arrow Flight: " + data.endpoints.flight;
+          document.getElementById("ep-http").textContent = "REST / UC: " + data.endpoints.http;
+          document.getElementById("ep-otlp").textContent = "OTLP gRPC: " + data.endpoints.otlp;
+          document.getElementById("ep-kafka").textContent = "Kafka (ext): " + data.endpoints.kafka;
+          document.getElementById("ep-mqtt").textContent = "MQTT v5 (ext): " + data.endpoints.mqtt;
+          renderQuickstartSnippet();
+        }
+      } catch (_) {}
+    }
+
+    async function loadTables() {
+      const listEl = document.getElementById("table-list");
+      if (!jwtToken) {
+        const msg = document.createElement("div");
+        msg.className = "muted";
+        msg.textContent = "Sign in to load Unity Catalog tables.";
+        listEl.replaceChildren(msg);
+        return;
+      }
+      const res = await fetch("/api/2.1/unity-catalog/tables", {
+        headers: { "Authorization": "Bearer " + jwtToken }
+      });
+      if (!res.ok) {
+        const msg = document.createElement("div");
+        msg.className = "muted";
+        msg.textContent = "Failed to fetch tables (" + res.status + ")";
+        listEl.replaceChildren(msg);
+        return;
+      }
+      const tables = await res.json();
+      const items = [];
+      tables.forEach((tbl) => {
+        const div = document.createElement("div");
+        div.className = "table-item" + (tbl.full_name === selectedTable ? " active" : "");
+
+        const nameSpan = document.createElement("span");
+        const strong = document.createElement("strong");
+        strong.textContent = tbl.full_name;
+        nameSpan.appendChild(strong);
+
+        const fmtSpan = document.createElement("span");
+        fmtSpan.className = "pill";
+        fmtSpan.textContent = tbl.data_source_format;
+
+        div.appendChild(nameSpan);
+        div.appendChild(fmtSpan);
+        div.onclick = () => {
+          selectedTable = tbl.full_name;
+          document.getElementById("ingest-table").value = tbl.full_name;
+          renderQuickstartSnippet();
+          loadTables();
+          loadTablePreview();
+        };
+        items.push(div);
+      });
+      listEl.replaceChildren(...items);
+      if (tables.length > 0) {
+        if (!tables.some(t => t.full_name === selectedTable)) {
+          selectedTable = tables[0].full_name;
+          document.getElementById("ingest-table").value = selectedTable;
+          renderQuickstartSnippet();
+        }
+        await loadTablePreview();
+      }
+    }
+
+    async function loadTablePreview() {
+      if (!jwtToken || !selectedTable) return;
+      document.getElementById("selected-table-title").textContent = selectedTable;
+      const metaRes = await fetch("/api/2.1/unity-catalog/tables/" + encodeURIComponent(selectedTable), {
+        headers: { "Authorization": "Bearer " + jwtToken }
+      });
+      if (metaRes.ok) {
+        const info = await metaRes.json();
+        const tags = (info.columns || []).map((col) => {
+          const span = document.createElement("span");
+          span.className = "col-tag";
+          span.textContent = col.name + ": " + col.type_name + (col.nullable ? "" : " NOT NULL");
+          return span;
+        });
+        document.getElementById("schema-tags").replaceChildren(...tags);
+      }
+
+      const prevRes = await fetch("/api/2.1/unity-catalog/tables/" + encodeURIComponent(selectedTable) + "/preview?limit=20", {
+        headers: { "Authorization": "Bearer " + jwtToken }
+      });
+      if (!prevRes.ok) return;
+      const prev = await prevRes.json();
+      document.getElementById("table-meta").textContent =
+        "Delta Version: " + prev.version + " · Active Parquet Files: " + prev.file_count + " · Showing " + prev.rows.length + " row(s)";
+
+      const head = document.getElementById("preview-head");
+      const body = document.getElementById("preview-body");
+      const cols = prev.columns || [];
+
+      const headRow = document.createElement("tr");
+      cols.forEach((c) => {
+        const th = document.createElement("th");
+        th.textContent = c;
+        headRow.appendChild(th);
+      });
+      head.replaceChildren(headRow);
+
+      if (!prev.rows || prev.rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = Math.max(1, cols.length);
+        td.className = "muted";
+        td.textContent = "Table is empty (0 rows committed).";
+        tr.appendChild(td);
+        body.replaceChildren(tr);
+      } else {
+        const rows = prev.rows.map((row) => {
+          const tr = document.createElement("tr");
+          cols.forEach((c) => {
+            const td = document.createElement("td");
+            if (row[c] === null || row[c] === undefined) {
+              const em = document.createElement("em");
+              em.textContent = "null";
+              td.appendChild(em);
+            } else {
+              td.textContent = String(row[c]);
+            }
+            tr.appendChild(td);
+          });
+          return tr;
+        });
+        body.replaceChildren(...rows);
+      }
+    }
+
+    document.getElementById("btn-signin").onclick = async () => {
+      const clientId = document.getElementById("client-id").value.trim();
+      const clientSecret = document.getElementById("client-secret").value;
+      const statusEl = document.getElementById("auth-status");
+      const pill = document.getElementById("auth-pill");
+
+      const res = await fetch("/oidc/v1/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "client_credentials",
+          client_id: clientId,
+          client_secret: clientSecret,
+          scope: "all-apis"
+        })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        jwtToken = data.access_token;
+        pill.textContent = "Signed In: " + clientId;
+        pill.className = "pill ok";
+        statusEl.textContent = "Bearer JWT active (expires_in=" + data.expires_in + "s)";
+        await loadTables();
+      } else {
+        jwtToken = null;
+        pill.textContent = "Auth Failed";
+        pill.className = "pill err";
+        statusEl.textContent = data.error_description || "Authentication failed";
+        clearTableInspector();
+        await loadTables();
+      }
+      await refreshStatus();
+    };
+
+    document.getElementById("btn-signout").onclick = () => {
+      jwtToken = null;
+      document.getElementById("auth-pill").textContent = "Signed Out";
+      document.getElementById("auth-pill").className = "pill warn";
+      document.getElementById("auth-status").textContent = "";
+      clearTableInspector();
+      loadTables();
+    };
+
+    document.getElementById("btn-refresh-preview").onclick = loadTablePreview;
+
+    document.getElementById("btn-ingest").onclick = async () => {
+      const outEl = document.getElementById("ingest-result");
+      outEl.style.display = "block";
+      if (!jwtToken) {
+        outEl.className = "result err";
+        outEl.textContent = "Please sign in first to obtain a Bearer JWT.";
+        return;
+      }
+      const tbl = document.getElementById("ingest-table").value.trim();
+      const mode = document.getElementById("ingest-mode").value;
+      let payload;
+      try {
+        payload = JSON.parse(document.getElementById("ingest-payload").value);
+      } catch (err) {
+        outEl.className = "result err";
+        outEl.textContent = "Invalid JSON: " + err.message;
+        return;
+      }
+      const path = mode === "v1"
+        ? "/zerobus/v1/tables/" + encodeURIComponent(tbl) + "/insert"
+        : "/api/2.0/zerobus/tables/" + encodeURIComponent(tbl) + "/records";
+      const res = await fetch(path, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + jwtToken
+        },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      let formatted = text;
+      try {
+        formatted = JSON.stringify(JSON.parse(text), null, 2);
+      } catch (_) {}
+      outEl.className = "result " + (res.ok ? "ok" : "err");
+      outEl.textContent = "HTTP " + res.status + "\n" + formatted;
+      await refreshStatus();
+      if (res.ok) {
+        selectedTable = tbl;
+        await loadTablePreview();
+      }
+    };
+
+    renderQuickstartSnippet();
+    refreshStatus();
+    setInterval(refreshStatus, 3000);
+  </script>
+</body>
+</html>

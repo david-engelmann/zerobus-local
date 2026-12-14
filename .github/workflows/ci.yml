@@ -1,0 +1,103 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Build, Lint, Test & Docs (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
+      - name: Install system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install protobuf cmake
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Test workspace
+        run: cargo test --workspace
+      - name: Doc check
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps
+
+  msrv:
+    name: MSRV Check (1.95.0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
+      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Check MSRV compilation
+        run: cargo check --workspace --all-targets
+
+  supply-chain:
+    name: Supply Chain (cargo-deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          arguments: check
+
+  vcr-and-leak-check:
+    name: Offline VCR Audit & Secret Leak Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Audit committed live VCR fixtures
+        run: cargo run --bin zerobusd -- vcr-replay --fixtures tests/fixtures/live
+      - name: Scan fixtures and reports for secret-shaped strings
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          patterns = [
+              (r"dapi[A-Za-z0-9]{12,}", "Databricks dapi token"),
+              (r"dose[A-Za-z0-9]{12,}", "Databricks dose token"),
+              (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", "AWS access key"),
+              (r"https?://[a-zA-Z0-9-]+\.(?:cloud\.databricks\.com|azuredatabricks\.net|gcp\.databricks\.com)", "Databricks workspace host"),
+              (r"Bearer\s+[A-Za-z0-9\-_=]{12,}\.[A-Za-z0-9\-_=]{12,}\.[A-Za-z0-9\-_=]{12,}", "Raw Bearer JWT"),
+          ]
+
+          targets = list(pathlib.Path("tests/fixtures").rglob("*.json"))
+          report = pathlib.Path(".agent/LAUNCH_REPORT.md")
+          if report.exists():
+              targets.append(report)
+
+          failures = []
+          for path in targets:
+              text = path.read_text(encoding="utf-8")
+              for pat, desc in patterns:
+                  for m in re.finditer(pat, text):
+                      failures.append(f"{path}: matched {desc}: {m.group(0)[:24]}...")
+
+          if failures:
+              print("\n".join(failures), file=sys.stderr)
+              sys.exit(1)
+          print(f"Leak scan clean across {len(targets)} file(s).")
+          PY

@@ -1,0 +1,28 @@
+[package]
+name = "zerobus-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/zerobus-auth"
+readme = "../../README.md"
+description = "Local OAuth 2.0 JWT token issuer, self-signed TLS/mTLS provisioning, and Unity Catalog RBAC evaluator for zerobusd."
+keywords = ["databricks", "zerobus", "oauth", "rbac", "tls"]
+categories = ["authentication", "config"]
+
+[dependencies]
+zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
+base64.workspace = true
+chrono.workspace = true
+jsonwebtoken.workspace = true
+rcgen.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+tonic.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

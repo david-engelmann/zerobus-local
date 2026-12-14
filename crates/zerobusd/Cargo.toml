@@ -1,0 +1,42 @@
+[package]
+name = "zerobusd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+documentation = "https://docs.rs/zerobusd"
+readme = "../../README.md"
+description = "MinIO-style local ingest daemon wire-compatible with Databricks Zerobus Ingest landing ACID Delta tables."
+keywords = ["databricks", "zerobus", "delta-lake", "ingest", "cli"]
+categories = ["command-line-utilities", "database"]
+
+[[bin]]
+name = "zerobusd"
+path = "src/main.rs"
+
+[dependencies]
+zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.1.0", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.1.0", path = "../zerobus-sink" }
+zerobus-frontends = { version = "0.1.0", path = "../zerobus-frontends" }
+zerobus-vcr = { version = "0.1.0", path = "../zerobus-vcr" }
+arrow.workspace = true
+arrow-flight.workspace = true
+base64.workspace = true
+clap.workspace = true
+futures.workspace = true
+prost.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-stream.workspace = true
+tonic.workspace = true
+tonic-types.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+prost-types.workspace = true
+tempfile.workspace = true
+url.workspace = true

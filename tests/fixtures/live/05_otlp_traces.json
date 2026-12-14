@@ -1,0 +1,67 @@
+{
+  "version": "1",
+  "description": "OTLP /v1/traces capture for workspace.zerobus_vcr_capture.otel_traces",
+  "interactions": [
+    {
+      "name": "otlp-http-v1-traces",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/v1/traces",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "content-type": "application/x-protobuf",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.otel_traces"
+        },
+        "body": {
+          "resourceSpans": [
+            {
+              "resource": {
+                "attributes": [
+                  {
+                    "key": "service.name",
+                    "value": {
+                      "stringValue": "zerobus-vcr-capture"
+                    }
+                  }
+                ]
+              },
+              "scopeSpans": [
+                {
+                  "spans": [
+                    {
+                      "attributes": [],
+                      "endTimeUnixNano": "1796904200005000000",
+                      "name": "vcr.capture.span",
+                      "spanId": "0123456789abcdef",
+                      "startTimeUnixNano": "1796904200000000000",
+                      "status": {
+                        "code": 1
+                      },
+                      "traceId": "0123456789abcdef0123456789abcdef"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "content-length": "138",
+          "content-type": "application/x-protobuf",
+          "date": "Sun, 13 Dec 2026 20:25:51 GMT",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"3bc3e2a8-b544-4dbf-bf5f-510eeece91ea\", client_protocol;dur=0;desc=\"HTTP/2\"",
+          "x-request-id": "3bc3e2a8-b544-4dbf-bf5f-510eeece91ea"
+        },
+        "body": {
+          "protobuf_b64": "CAcShQFBdXRob3JpemF0aW9uIHRva2VuIGlzIG1pc3NpbmcgU0VMRUNUIHByaXZpbGVnZSBmb3IgYSB0YWJsZSB3b3Jrc3BhY2UuemVyb2J1c192Y3JfY2FwdHVyZS5vdGVsX3RyYWNlcy4gRXJyb3IgQ29kZTogNCwgRXJyb3IgU3RhdGU6IDAu",
+          "protobuf_bytes_len": 138
+        }
+      }
+    }
+  ]
+}

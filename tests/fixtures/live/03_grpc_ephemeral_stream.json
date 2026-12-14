@@ -1,0 +1,167 @@
+{
+  "version": "1",
+  "description": "Zerobus gRPC EphemeralStream capture for workspace.zerobus_vcr_capture.events",
+  "interactions": [
+    {
+      "name": "grpc-ephemeral-valid-json",
+      "protocol": "grpc",
+      "request": {
+        "method": "POST",
+        "path": "/databricks.zerobus.Zerobus/EphemeralStream",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "record": {
+            "agent_id": "vcr-grpc-agent_id",
+            "event_id": "vcr-grpc-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-grpc-tool_name",
+            "verdict": "vcr-grpc-verdict"
+          },
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": {
+          "durability_ack_up_to_offset": 0,
+          "stream_created": true
+        }
+      },
+      "grpc_code": 0
+    },
+    {
+      "name": "grpc-ephemeral-field-not-in-table",
+      "protocol": "grpc",
+      "request": {
+        "method": "POST",
+        "path": "/databricks.zerobus.Zerobus/EphemeralStream",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "record": {
+            "agent_id": "vcr-grpc-agent_id",
+            "bogus_capture_col": "unexpected",
+            "event_id": "vcr-grpc-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-grpc-tool_name",
+            "verdict": "vcr-grpc-verdict"
+          },
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": null
+      },
+      "grpc_code": 3,
+      "grpc_message": "Record decoder/encoder error: unrecognized field name 'bogus_capture_col' at line 1 column 51. Error Code: 4044, Error State: 3."
+    },
+    {
+      "name": "grpc-ephemeral-missing-required-column",
+      "protocol": "grpc",
+      "request": {
+        "method": "POST",
+        "path": "/databricks.zerobus.Zerobus/EphemeralStream",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "record": {
+            "agent_id": "vcr-grpc-agent_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-grpc-tool_name",
+            "verdict": "vcr-grpc-verdict"
+          },
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": null
+      },
+      "grpc_code": 3,
+      "grpc_message": "The record is missing a value for the required field \"event_id\", which must contain a value according to the schema. Error Code: 4045, Error State: 0."
+    },
+    {
+      "name": "grpc-ephemeral-type-incompatible",
+      "protocol": "grpc",
+      "request": {
+        "method": "POST",
+        "path": "/databricks.zerobus.Zerobus/EphemeralStream",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "record": {
+            "agent_id": "vcr-grpc-agent_id",
+            "event_id": "vcr-grpc-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": "not-a-number",
+            "tool_name": "vcr-grpc-tool_name",
+            "verdict": "vcr-grpc-verdict"
+          },
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": null
+      },
+      "grpc_code": 3,
+      "grpc_message": "Record decoder/encoder error: invalid digit found in string at line 1 column 120. Error Code: 4044, Error State: 3."
+    },
+    {
+      "name": "grpc-ephemeral-unauthenticated",
+      "protocol": "grpc",
+      "request": {
+        "method": "POST",
+        "path": "/databricks.zerobus.Zerobus/EphemeralStream",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "record": {
+            "agent_id": "vcr-grpc-agent_id",
+            "event_id": "vcr-grpc-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-grpc-tool_name",
+            "verdict": "vcr-grpc-verdict"
+          },
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": null
+      },
+      "grpc_code": 16,
+      "grpc_message": "Malformed token",
+      "response_metadata": {
+        "content-type": "application/grpc",
+        "date": "Sun, 13 Dec 2026 20:25:50 GMT",
+        "server": "databricks",
+        "server-timing": "request_id;dur=0;desc=\"9c72b259-d637-4d0c-9734-d63312eb789a\", client_protocol;dur=0;desc=\"HTTP/2\"",
+        "www-authenticate": "Bearer",
+        "x-databricks-reason-phrase": "Malformed token",
+        "x-request-id": "9c72b259-d637-4d0c-9734-d63312eb789a"
+      }
+    }
+  ]
+}

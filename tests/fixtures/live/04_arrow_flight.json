@@ -1,0 +1,69 @@
+{
+  "version": "1",
+  "description": "Arrow Flight capture for workspace.zerobus_vcr_capture.events",
+  "interactions": [
+    {
+      "name": "flight-get-schema",
+      "protocol": "arrow-flight",
+      "request": {
+        "method": "POST",
+        "path": "/arrow.flight.protocol.FlightService/GetSchema",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "path": [
+            "workspace",
+            "zerobus_vcr_capture",
+            "events"
+          ]
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": null
+      },
+      "grpc_code": 12,
+      "grpc_message": "get_schema not implemented. Error Code: 4052, Error State: 0.",
+      "response_metadata": {
+        "content-type": "application/grpc",
+        "date": "Sun, 13 Dec 2026 20:25:51 GMT",
+        "server": "databricks",
+        "server-timing": "request_id;dur=0;desc=\"ad7d89b3-0a9c-4e25-bf3e-9c5651382c7c\", client_protocol;dur=0;desc=\"HTTP/2\"",
+        "x-request-id": "ad7d89b3-0a9c-4e25-bf3e-9c5651382c7c"
+      }
+    },
+    {
+      "name": "flight-do-put-1-row",
+      "protocol": "arrow-flight",
+      "request": {
+        "method": "POST",
+        "path": "/arrow.flight.protocol.FlightService/DoPut",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "x-databricks-zerobus-table-name": "workspace.zerobus_vcr_capture.events"
+        },
+        "body": {
+          "rows": 1,
+          "table_name": "workspace.zerobus_vcr_capture.events"
+        }
+      },
+      "response": {
+        "status": 0,
+        "headers": {},
+        "body": {
+          "put_results": [
+            {
+              "ack_up_to_offset": -1,
+              "ack_up_to_records": 0
+            }
+          ]
+        }
+      },
+      "grpc_code": 3,
+      "grpc_message": "Arrow Flight metadata error: Empty app_metadata in FlightData - client must provide offset_id. Error Code: 8004, Error State: 0."
+    }
+  ]
+}

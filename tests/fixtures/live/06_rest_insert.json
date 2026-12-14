@@ -1,0 +1,77 @@
+{
+  "version": "1",
+  "description": "Zerobus REST /zerobus/v1/tables/workspace.zerobus_vcr_capture.events/insert capture",
+  "interactions": [
+    {
+      "name": "rest-insert-valid-record",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/zerobus/v1/tables/workspace.zerobus_vcr_capture.events/insert",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "content-type": "application/json"
+        },
+        "body": [
+          {
+            "agent_id": "vcr-rest-agent_id",
+            "event_id": "vcr-rest-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-rest-tool_name",
+            "verdict": "vcr-rest-verdict"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json",
+          "date": "Sun, 13 Dec 2026 20:25:52 GMT",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"f008db63-4164-4643-8cc5-c47def076565\", client_protocol;dur=0;desc=\"HTTP/2\"",
+          "x-request-id": "f008db63-4164-4643-8cc5-c47def076565"
+        },
+        "body": {}
+      }
+    },
+    {
+      "name": "rest-insert-unknown-column-reject",
+      "protocol": "http",
+      "request": {
+        "method": "POST",
+        "path": "/zerobus/v1/tables/workspace.zerobus_vcr_capture.events/insert",
+        "headers": {
+          "authorization": "Bearer [REDACTED]",
+          "content-type": "application/json"
+        },
+        "body": [
+          {
+            "agent_id": "vcr-rest-agent_id",
+            "event_id": "vcr-rest-event_id",
+            "event_time": 1796904000000000,
+            "latency_ms": 12,
+            "tool_name": "vcr-rest-tool_name",
+            "unexpected_field": true,
+            "verdict": "vcr-rest-verdict"
+          }
+        ]
+      },
+      "response": {
+        "status": 400,
+        "headers": {
+          "content-length": "181",
+          "content-type": "application/json",
+          "date": "Sun, 13 Dec 2026 20:25:52 GMT",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"3f8030d1-a5bf-45d1-b9ea-dcc2e84fa7d0\", client_protocol;dur=0;desc=\"HTTP/2\"",
+          "x-request-id": "3f8030d1-a5bf-45d1-b9ea-dcc2e84fa7d0"
+        },
+        "body": {
+          "error_code": "INVALID_PARAMETER_VALUE",
+          "message": "Record decoder/encoder error: unrecognized field name 'unexpected_field' at line 1 column 160. Error Code: 4044, Error State: 3."
+        }
+      }
+    }
+  ]
+}

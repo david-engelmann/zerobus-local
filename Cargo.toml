@@ -1,0 +1,63 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/zerobus-proto",
+    "crates/zerobus-auth",
+    "crates/zerobus-sink",
+    "crates/zerobus-frontends",
+    "crates/zerobus-vcr",
+    "crates/zerobusd",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95.0"
+license = "MIT"
+repository = "https://github.com/david-engelmann/zerobus-local"
+
+[workspace.dependencies]
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+toml = "0.8"
+clap = { version = "4", features = ["derive"] }
+tokio = { version = "1", features = ["full"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+futures = "0.3"
+async-trait = "0.1"
+bytes = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum = "0.8"
+hyper = { version = "1", features = ["server", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio", "server-auto", "service"] }
+tower = "0.5"
+tonic = { version = "0.14", features = ["transport", "tls-ring", "tls-webpki-roots"] }
+tonic-prost = "0.14"
+tonic-prost-build = "0.14"
+tonic-types = "0.14"
+prost = "0.14"
+prost-reflect = "0.16"
+prost-types = "0.14"
+arrow = { version = "59", features = ["json", "ipc"] }
+arrow-flight = "59"
+parquet = { version = "59", features = ["arrow"] }
+deltalake = { version = "1.1", features = ["rustls", "s3"] }
+object_store = { version = "0.13", features = ["aws"] }
+jsonwebtoken = "9"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rcgen = "0.13"
+chrono = { version = "0.4", features = ["serde"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+hex = "0.4"
+flate2 = "1.1"
+snap = "1.1"
+zstd = "0.13"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tempfile = "3"
+proptest = "1"

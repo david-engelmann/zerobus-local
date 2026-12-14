@@ -1,0 +1,51 @@
+# Supply-chain policy for zerobus-local (cargo-deny >= 0.16)
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+ignore = [
+    # Transitive via object_store v0.13.2 (latest 0.13.x required by deltalake v1.1.2 and parquet v59.3.3).
+    # Upstream quick-xml >= 0.41 requires object_store 0.14+, which deltalake 1.1 does not support yet.
+    # zerobusd does not parse arbitrary untrusted XML; quick-xml is only exercised when parsing S3 XML responses
+    # from a configured object_store endpoint.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+
+    # Unmaintained upstream transitive crates pulled in via deltalake/jsonwebtoken/tonic/aws-sdk:
+    # chrono (RUSTSEC-2026-0543), chrono-tz (RUSTSEC-2026-0555), humantime (RUSTSEC-2026-0542), proc-macro-error2 (RUSTSEC-2026-0173).
+    "RUSTSEC-2026-0543",
+    "RUSTSEC-2026-0555",
+    "RUSTSEC-2026-0542",
+    "RUSTSEC-2026-0173",
+]
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Zlib",
+    "BSL-1.0",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

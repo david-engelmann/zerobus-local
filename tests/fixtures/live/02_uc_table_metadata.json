@@ -1,0 +1,240 @@
+{
+  "version": "1",
+  "description": "Unity Catalog table metadata capture for workspace.zerobus_vcr_capture.events",
+  "interactions": [
+    {
+      "name": "uc-get-table-metadata-sp-forbidden",
+      "protocol": "http",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.1/unity-catalog/tables/workspace.zerobus_vcr_capture.events",
+        "headers": {
+          "authorization": "Bearer [REDACTED]"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 403,
+        "headers": {
+          "alt-svc": "clear",
+          "content-length": "245",
+          "content-type": "application/json; charset=utf-8",
+          "date": "Sun, 13 Dec 2026 20:25:48 GMT",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"de0ae96a-4fe0-48ab-ac9e-9eb1596823ec\", client_protocol;dur=0;desc=\"HTTP/2\", request_ttfb_msec;dur=104",
+          "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+          "vary": "Accept-Encoding",
+          "x-content-type-options": "nosniff",
+          "x-databricks-org-id": "[REDACTED]",
+          "x-databricks-reason-phrase": "This API is disabled for users without the databricks-sql-access or workspace-access or workspace-consume entitlements. Contact your administrator for more information.",
+          "x-request-id": "de0ae96a-4fe0-48ab-ac9e-9eb1596823ec"
+        },
+        "body": {
+          "error_code": 403,
+          "message": "This API is disabled for users without the databricks-sql-access or workspace-access or workspace-consume entitlements. Contact your administrator for more information. [ReqId: de0ae96a-4fe0-48ab-ac9e-9eb1596823ec]"
+        }
+      },
+      "extra": {
+        "column_count": 0,
+        "proto_schema_parsed": false
+      }
+    },
+    {
+      "name": "uc-get-table-metadata",
+      "protocol": "http",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.1/unity-catalog/tables/workspace.zerobus_vcr_capture.events",
+        "headers": {
+          "authorization": "Bearer [REDACTED]"
+        },
+        "body": null
+      },
+      "response": {
+        "status": 200,
+        "headers": {
+          "alt-svc": "clear",
+          "content-length": "4828",
+          "content-type": "application/json",
+          "date": "Sun, 13 Dec 2026 20:25:48 GMT",
+          "server": "databricks",
+          "server-timing": "request_id;dur=0;desc=\"df3b9a63-43a5-46b8-889b-d126e781bcd5\", client_protocol;dur=0;desc=\"HTTP/2\", request_ttfb_msec;dur=44",
+          "strict-transport-security": "max-age=31536000; includeSubDomains; preload",
+          "vary": "Accept-Encoding",
+          "x-content-type-options": "nosniff",
+          "x-databricks-org-id": "[REDACTED]",
+          "x-request-id": "df3b9a63-43a5-46b8-889b-d126e781bcd5"
+        },
+        "body": {
+          "browse_only": false,
+          "cache_version_info": {
+            "metastore_version": 2
+          },
+          "catalog_id": "1647beb6-890b-4b4a-ae7d-99d51ef95c35",
+          "catalog_name": "workspace",
+          "columns": [
+            {
+              "column_masks": {},
+              "name": "event_id",
+              "nullable": false,
+              "position": 0,
+              "type_json": "{\"name\":\"event_id\",\"type\":\"string\",\"nullable\":false,\"metadata\":{}}",
+              "type_name": "STRING",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "string"
+            },
+            {
+              "column_masks": {},
+              "name": "agent_id",
+              "nullable": false,
+              "position": 1,
+              "type_json": "{\"name\":\"agent_id\",\"type\":\"string\",\"nullable\":false,\"metadata\":{}}",
+              "type_name": "STRING",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "string"
+            },
+            {
+              "column_masks": {},
+              "name": "tool_name",
+              "nullable": true,
+              "position": 2,
+              "type_json": "{\"name\":\"tool_name\",\"type\":\"string\",\"nullable\":true,\"metadata\":{}}",
+              "type_name": "STRING",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "string"
+            },
+            {
+              "column_masks": {},
+              "name": "latency_ms",
+              "nullable": false,
+              "position": 3,
+              "type_json": "{\"name\":\"latency_ms\",\"type\":\"long\",\"nullable\":false,\"metadata\":{}}",
+              "type_name": "LONG",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "bigint"
+            },
+            {
+              "column_masks": {},
+              "name": "verdict",
+              "nullable": false,
+              "position": 4,
+              "type_json": "{\"name\":\"verdict\",\"type\":\"string\",\"nullable\":false,\"metadata\":{}}",
+              "type_name": "STRING",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "string"
+            },
+            {
+              "column_masks": {},
+              "name": "event_time",
+              "nullable": false,
+              "position": 5,
+              "type_json": "{\"name\":\"event_time\",\"type\":\"timestamp\",\"nullable\":false,\"metadata\":{}}",
+              "type_name": "TIMESTAMP",
+              "type_precision": 0,
+              "type_scale": 0,
+              "type_text": "timestamp"
+            }
+          ],
+          "created_at": 1797193362310,
+          "created_by": "[REDACTED]",
+          "data_access_configuration_id": "00000000-0000-0000-0000-000000000000",
+          "data_source_format": "DELTA",
+          "delta_runtime_properties_kvpairs": {},
+          "effective_auto_maintenance_flag": {
+            "inherited_from_name": "metastore_aws_us_west_2",
+            "inherited_from_type": "METASTORE",
+            "value": "ENABLE"
+          },
+          "effective_predictive_optimization_flag": {
+            "inherited_from_name": "metastore_aws_us_west_2",
+            "inherited_from_type": "METASTORE",
+            "value": "ENABLE"
+          },
+          "enable_auto_maintenance": "INHERIT",
+          "enable_predictive_optimization": "INHERIT",
+          "encryption_details": {
+            "dmk_encryption_details": {}
+          },
+          "etag": "CAESCAAAAaJxEmuG",
+          "full_name": "workspace.zerobus_vcr_capture.events",
+          "generation": 0,
+          "metastore_id": "[REDACTED]",
+          "metastore_version": 2,
+          "name": "events",
+          "owner": "[REDACTED]",
+          "properties": {
+            "delta.checkpoint.writeStatsAsJson": "false",
+            "delta.checkpoint.writeStatsAsStruct": "true",
+            "delta.enableDeletionVectors": "true",
+            "delta.enableRowTracking": "true",
+            "delta.feature.appendOnly": "supported",
+            "delta.feature.deletionVectors": "supported",
+            "delta.feature.domainMetadata": "supported",
+            "delta.feature.invariants": "supported",
+            "delta.feature.rowTracking": "supported",
+            "delta.lastCommitTimestamp": "1797193363000",
+            "delta.lastUpdateVersion": "0",
+            "delta.minReaderVersion": "3",
+            "delta.minWriterVersion": "7",
+            "delta.parquet.compression.codec": "zstd",
+            "delta.parquet.format.version": "2.12.0",
+            "delta.parquet.format.version.afe.internal": "2.12.0",
+            "delta.rowTracking.materializedRowCommitVersionColumnName": "_row-commit-version-col-dba44507-a0af-4da6-a345-f97f645b4f86",
+            "delta.rowTracking.materializedRowIdColumnName": "_row-id-col-b316a394-5220-4173-bd53-6989fa6a391a"
+          },
+          "properties_pairs": {
+            "properties": {
+              "delta.checkpoint.writeStatsAsJson": "false",
+              "delta.checkpoint.writeStatsAsStruct": "true",
+              "delta.enableDeletionVectors": "true",
+              "delta.enableRowTracking": "true",
+              "delta.feature.appendOnly": "supported",
+              "delta.feature.deletionVectors": "supported",
+              "delta.feature.domainMetadata": "supported",
+              "delta.feature.invariants": "supported",
+              "delta.feature.rowTracking": "supported",
+              "delta.lastCommitTimestamp": "1797193363000",
+              "delta.lastUpdateVersion": "0",
+              "delta.minReaderVersion": "3",
+              "delta.minWriterVersion": "7",
+              "delta.parquet.compression.codec": "zstd",
+              "delta.parquet.format.version": "2.12.0",
+              "delta.parquet.format.version.afe.internal": "2.12.0",
+              "delta.rowTracking.materializedRowCommitVersionColumnName": "_row-commit-version-col-dba44507-a0af-4da6-a345-f97f645b4f86",
+              "delta.rowTracking.materializedRowIdColumnName": "_row-id-col-b316a394-5220-4173-bd53-6989fa6a391a"
+            }
+          },
+          "related_entity_hints": {
+            "policy": {
+              "exists": false
+            },
+            "tag": {
+              "exists": false
+            }
+          },
+          "row_filters": {},
+          "schema_id": "7b4e90f6-75cf-476d-bb5d-c3520d0c26bd",
+          "schema_name": "zerobus_vcr_capture",
+          "securable_kind": "TABLE_DB_STORAGE",
+          "securable_type": "TABLE",
+          "storage_location": "[REDACTED]",
+          "storage_mode": "DEFAULT_STORAGE",
+          "storage_routing": "USE_PROXY",
+          "table_id": "876e3d38-2210-450f-a8b9-3eaa1159c5a2",
+          "table_type": "MANAGED",
+          "updated_at": 1797193362310,
+          "updated_by": "[REDACTED]"
+        }
+      },
+      "extra": {
+        "column_count": 6,
+        "proto_schema_parsed": true
+      }
+    }
+  ]
+}

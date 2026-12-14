@@ -1,0 +1,45 @@
+services:
+  s3:
+    image: chrislusf/seaweedfs:latest
+    command: server -s3 -s3.port=9000 -s3.autoCreateBucket -dir=/data
+    ports:
+      - "127.0.0.1:9000:9000"
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:9000/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  s3-init:
+    image: chrislusf/seaweedfs:latest
+    depends_on:
+      s3:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["curl -sf -X PUT http://s3:9000/zerobus-warehouse || curl -sf -I http://s3:9000/zerobus-warehouse"]
+
+  zerobusd:
+    build: .
+    depends_on:
+      s3-init:
+        condition: service_completed_successfully
+    environment:
+      ZEROBUS_BIND_GRPC: "0.0.0.0:50051"
+      ZEROBUS_BIND_HTTP: "0.0.0.0:8080"
+      ZEROBUS_BIND_OTLP: "0.0.0.0:4317"
+      ZEROBUS_BIND_KAFKA: "0.0.0.0:9092"
+      ZEROBUS_BIND_MQTT: "0.0.0.0:1883"
+      ZEROBUS_STORAGE_ROOT: "s3://zerobus-warehouse"
+      ZEROBUS_S3_ENDPOINT: "http://s3:9000"
+      ZEROBUS_S3_REGION: "us-east-1"
+      # Local dev-only placeholders required by object_store S3 client against local SeaweedFS
+      ZEROBUS_S3_ACCESS_KEY_ID: "local-dev-s3-key"
+      ZEROBUS_S3_SECRET_ACCESS_KEY: "local-dev-s3-secret"
+      ZEROBUS_S3_ALLOW_HTTP: "true"
+      AWS_S3_ALLOW_UNSAFE_RENAME: "true"
+    ports:
+      - "127.0.0.1:50051:50051"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:9092:9092"
+      - "127.0.0.1:1883:1883"
