@@ -147,8 +147,17 @@
 
 `zerobus-local` (`zerobusd`) `0.1.0` is ready for local development and offline CI launch against the official `databricks-zerobus-ingest-sdk v3.3.0`: all build, lint, strict rustdoc, property fuzzing, crash-durability, backpressure, extension client (`rdkafka`, `rumqttc`), live Databricks VCR conformance (`0` diffs), Docker Compose S3 stack, supply-chain (`cargo deny` + documented `cargo audit` exception), packaging, CI lint, and clean fresh-clone checks pass.
 
-**Known limitations for 0.1.0** (also documented in `README.md` and `COMPATIBILITY.md`):
-- `PersistentStream` and `RetireStream` RPCs return `UNIMPLEMENTED`.
-- `AVRO` record encoding is out of scope (`INVALID_ARGUMENT`).
-- Arrow Flight `GetSchema` returns `UNIMPLEMENTED` (`Error Code: 4052, Error State: 0.`) to mirror live Databricks behavior.
-- Upstream transitive `quick-xml 0.39.4` advisories (`RUSTSEC-2026-0194`, `RUSTSEC-2026-0195` via `object_store 0.13.2` / `deltalake 1.1.2`) and unmaintained transitive warnings are explicitly documented in `deny.toml`.
+- **Unimplemented / Out-of-Scope in `0.1.0`:**
+  *(Note: `PersistentStream`, `RetireStream`, `RecordType::AVRO`, `CloseStreamSignal`, and dynamic table DDL were subsequently implemented and verified in `v0.2.0`.)*
+
+---
+
+## 10. `v0.2.0` Release Verification Update (`2026-12-14`)
+
+- **New Capabilities Verified:**
+  - `apache-avro v0.23.0` (`RecordType::AVRO`) on `EphemeralStream` & `PersistentStream`, `cargo deny check` passing (`advisories ok, bans ok, licenses ok, sources ok`).
+  - Durable `PersistentStream` & idempotent `RetireStream` + `CloseStreamSignal` + `/api/2.1/zerobus/fault` + dynamic `POST/DELETE /api/2.1/unity-catalog/tables` + `ZerobusTestServer` (`e2e_avro_persistent_stream_retire_close_signal_and_dynamic_tables` PASSED).
+  - `PersistentStream` `SIGKILL` recovery & offset deduplication (`persistent_stream_survives_sigkill_and_deduplicates_replayed_offsets` PASSED).
+  - Delta table compaction (`compact_delta_table`), `vacuum_delta_table`, zero-config `serve`, `init`, and `table {list, create, drop}` (`cli_init_zero_config_compact_vacuum_and_table_lifecycle` PASSED).
+  - Official Python SDK (`databricks-zerobus-ingest-sdk v1.12.0`) `examples/python_sdk_quickstart.py` verified live against zero-config `zerobusd serve` with DuckDB `delta_scan` readback (`python-persistent-1`, `python-sdk-quickstart-1`).
+  - Web Console v2 verified via browser automation at `127.0.0.1:8080` (`1280x800`): dynamic `v0.2.0` pill, Python/Rust/curl snippets, Create Table + ingest, Live Fault toggle, `0` console errors, `0` layout overlap (`browser_evidence/6b5c6bac-8a7a-46e8-8f39-8b0e9214344e/final_step_14.png`).

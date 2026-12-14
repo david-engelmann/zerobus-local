@@ -12,8 +12,9 @@ keywords = ["delta-lake", "databricks", "zerobus", "arrow", "parquet"]
 categories = ["database", "asynchronous"]
 
 [dependencies]
-zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
-zerobus-auth = { version = "0.1.0", path = "../zerobus-auth" }
+zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.2.0", path = "../zerobus-auth" }
+apache-avro.workspace = true
 arrow.workspace = true
 async-trait.workspace = true
 base64.workspace = true
@@ -29,6 +30,7 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
 futures.workspace = true

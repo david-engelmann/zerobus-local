@@ -12,7 +12,7 @@ use zerobus_auth::{AuthManager, TlsMaterial, ZerobusConfig};
 use zerobus_proto::pb::databricks::zerobus::zerobus_server::ZerobusServer as TonicZerobusServer;
 use zerobus_proto::pb::opentelemetry::proto::collector::trace::v1::trace_service_server::TraceServiceServer;
 use zerobus_proto::{otlp_unified_trace_schema, TableIdentifier, TableSchema};
-use zerobus_sink::{DeltaSinkConfig, DeltaTableSink, TableSink};
+use zerobus_sink::{DeltaSinkConfig, DeltaTableSink, PersistentStreamStore, TableSink};
 
 use crate::fault::FaultController;
 use crate::flight::ZerobusFlightService;
@@ -82,6 +82,8 @@ pub fn load_configured_tables(
                 .map_err(|e| format!("invalid JSON schema {}: {e}", path.display()))?;
             schemas
                 .push(TableSchema::from_json_schema(&val, Some(&id)).map_err(|e| e.to_string())?);
+        } else if tbl.full_name == "main.telemetry.events" {
+            schemas.push(default_events_schema(&id)?);
         } else {
             return Err(format!(
                 "table '{}' must set schema_sql, schema_json, or otlp_traces = true",
@@ -100,6 +102,23 @@ pub fn load_configured_tables(
     }
 
     Ok((schemas, otlp_id))
+}
+
+fn default_events_schema(id: &TableIdentifier) -> Result<TableSchema, String> {
+    TableSchema::from_sql_ddl(
+        r#"
+        CREATE TABLE main.telemetry.events (
+            event_id STRING NOT NULL,
+            agent_id STRING NOT NULL,
+            tool_name STRING,
+            latency_ms BIGINT NOT NULL,
+            verdict STRING NOT NULL,
+            event_time TIMESTAMP NOT NULL
+        ) USING DELTA;
+        "#,
+        Some(id),
+    )
+    .map_err(|e| e.to_string())
 }
 
 fn resolve_rel(base_dir: Option<&std::path::Path>, raw: &str) -> PathBuf {
@@ -148,7 +167,11 @@ pub async fn start_zerobus_server_with_vcr(
     }
 
     let auth = Arc::new(AuthManager::new(&config.auth, config.principals.clone()));
-    let mut pipeline_inner = IngestPipeline::new(auth, sink, fault, default_otlp_table);
+    let streams = Arc::new(
+        PersistentStreamStore::open(&config.storage.root)
+            .map_err(|e| format!("open stream state failed: {e}"))?,
+    );
+    let mut pipeline_inner = IngestPipeline::new(auth, sink, streams, fault, default_otlp_table);
     if let Some(vcr_path) = vcr_record_path {
         pipeline_inner = pipeline_inner.with_vcr_capture(vcr_path);
     }
@@ -188,6 +211,7 @@ pub async fn start_zerobus_server_with_vcr(
     let _ = pipeline.endpoints.set(addrs.clone());
 
     let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let _ = pipeline.shutdown_rx.set(shutdown_rx.clone());
     let mut handles = Vec::new();
 
     // 1. Zerobus gRPC + Arrow Flight on bind_grpc

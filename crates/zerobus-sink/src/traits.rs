@@ -52,6 +52,15 @@ pub trait TableSink: Send + Sync {
         records: &[Vec<u8>],
     ) -> Result<CommitAck, SinkError>;
 
+    async fn ingest_avro(
+        &self,
+        table: &TableIdentifier,
+        avro_schema_json: &str,
+        records: &[Vec<u8>],
+    ) -> Result<CommitAck, SinkError>;
+
+    async fn drop_table(&self, table: &TableIdentifier) -> Result<(), SinkError>;
+
     async fn read_rows(
         &self,
         table: &TableIdentifier,

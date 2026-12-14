@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Added
+- **Durable `PersistentStream` & `RetireStream` RPCs:** Crash-safe persisted stream watermarks (`PersistentStreamStore` in `zerobus-sink`) with exact offset deduplication across disconnects and `SIGKILL` restarts, idempotent `RetireStream`, and `FAILED_PRECONDITION` rejection on retired streams.
+- **Apache Avro Streaming (`RecordType::AVRO`):** Real binary datum decoding and writer-schema validation (`apache-avro v0.23`) across both `EphemeralStream` and `PersistentStream`, covered by E2E and `proptest` suites.
+- **Graceful Shutdown & Live Chaos API (`CloseStreamSignal` & `/api/2.1/zerobus/fault`):** Emits `CloseStreamSignal` on active gRPC streams during graceful shutdown or `close-stream:<N>ms` fault mode, controllable live via `GET/POST /api/2.1/zerobus/fault`.
+- **Dynamic Unity Catalog Table Lifecycle:** Live `POST /api/2.1/unity-catalog/tables` and `DELETE /api/2.1/unity-catalog/tables/{full_name}` endpoints plus `zerobusd table {list, create, drop}` CLI subcommands.
+- **Zero-Config & Delta Maintenance CLI:** Zero-config `zerobusd serve` (`ZerobusConfig::default_local_dev()`), `zerobusd init` scaffolding, `zerobusd compact` (atomic Parquet bin-packing), and `zerobusd vacuum`.
+- **Embeddable Rust Test Harness:** `zerobus_frontends::ZerobusTestServer` and `ZerobusTestServerBuilder` for isolated in-process integration tests on ephemeral `127.0.0.1:0` ports.
+- **Official Python SDK Quickstart:** Added `examples/python_sdk_quickstart.py`, verified end-to-end against `zerobusd` with `databricks-zerobus-ingest-sdk v1.12.0` (`EphemeralStream` + `PersistentStream`) and DuckDB `delta_scan`.
+- **Web Console v2:** Dynamic version badge from `/api/2.1/zerobus/status`, Python SDK quickstart tab, Live Fault Injection controls, and inline Create Delta Table form.
+- **Distribution & Release Automation:** Added `ROADMAP.md`, `[package.metadata.binstall]`, idempotent per-crate publishing in `release.yml`, and `linux/amd64` container image publishing to `ghcr.io`.
+
 ## [0.1.0] - 2026-12-13
 
 ### Added

@@ -1,6 +1,10 @@
 use std::collections::{HashMap, HashSet};
+use std::io::Cursor;
 use std::sync::Arc;
 
+use apache_avro::{
+    reader::datum::GenericDatumReader, types::Value as AvroValue, Schema as AvroSchema,
+};
 use arrow::array::{
     Array, ArrayRef, BinaryArray, BooleanArray, Date32Array, Float32Array, Float64Array,
     Int32Array, Int64Array, RecordBatch, StringArray, TimestampMicrosecondArray,
@@ -309,6 +313,198 @@ pub fn decode_proto_record(
     }
 
     Ok(Value::Object(obj))
+}
+
+/// Parse and strictly validate an Avro writer schema JSON against `table_schema`.
+pub fn validate_avro_schema(
+    table_schema: &TableSchema,
+    avro_schema_json: &str,
+) -> Result<AvroSchema, SinkError> {
+    let trimmed = avro_schema_json.trim();
+    if trimmed.is_empty() {
+        return Err(SinkError::InvalidPayload(
+            "avro_schema_json is required for RecordType::AVRO".into(),
+        ));
+    }
+    let schema = AvroSchema::parse_str(trimmed)
+        .map_err(|e| SinkError::InvalidPayload(format!("invalid Avro writer schema: {e}")))?;
+    let AvroSchema::Record(ref record_schema) = schema else {
+        return Err(SinkError::InvalidPayload(
+            "Avro writer schema must be a record type".into(),
+        ));
+    };
+
+    let known_columns: HashSet<&str> = table_schema
+        .columns
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    let mut avro_fields = HashSet::with_capacity(record_schema.fields.len());
+    for field in &record_schema.fields {
+        if !known_columns.contains(field.name.as_str()) {
+            return Err(
+                ProtoError::SchemaValidation(SchemaValidationCause::FieldNotInTable {
+                    column: field.name.clone(),
+                })
+                .into(),
+            );
+        }
+        avro_fields.insert(field.name.as_str());
+    }
+    for col in &table_schema.columns {
+        if !col.nullable && !avro_fields.contains(col.name.as_str()) {
+            return Err(ProtoError::SchemaValidation(
+                SchemaValidationCause::MissingRequiredColumn {
+                    column: col.name.clone(),
+                },
+            )
+            .into());
+        }
+    }
+
+    Ok(schema)
+}
+
+/// Decode a raw Avro binary datum using `avro_schema` into a JSON object matching `table_schema`.
+pub fn decode_avro_record(
+    table_schema: &TableSchema,
+    avro_schema: &AvroSchema,
+    payload: &[u8],
+) -> Result<Value, SinkError> {
+    if payload.is_empty() {
+        return Err(SinkError::InvalidPayload("empty Avro datum payload".into()));
+    }
+    let reader = GenericDatumReader::builder(avro_schema)
+        .build()
+        .map_err(|e| SinkError::InvalidPayload(format!("invalid Avro reader schema: {e}")))?;
+    let mut cursor = Cursor::new(payload);
+    let value = reader
+        .read_value(&mut cursor)
+        .map_err(|e| SinkError::InvalidPayload(format!("invalid Avro datum: {e}")))?;
+    if (cursor.position() as usize) != payload.len() {
+        return Err(SinkError::InvalidPayload(
+            "trailing unconsumed bytes after Avro datum".into(),
+        ));
+    }
+
+    let AvroValue::Record(fields) = value else {
+        return Err(SinkError::InvalidPayload(
+            "decoded Avro datum must be a record".into(),
+        ));
+    };
+
+    let col_types: HashMap<&str, ColumnType> = table_schema
+        .columns
+        .iter()
+        .map(|c| (c.name.as_str(), c.col_type))
+        .collect();
+    let mut obj = Map::with_capacity(fields.len());
+    for (name, field_val) in fields {
+        let expected = col_types.get(name.as_str()).copied();
+        let json_val = avro_value_to_json(field_val, &name, expected)?;
+        obj.insert(name, json_val);
+    }
+    Ok(Value::Object(obj))
+}
+
+fn avro_value_to_json(
+    val: AvroValue,
+    col_name: &str,
+    expected: Option<ColumnType>,
+) -> Result<Value, SinkError> {
+    match val {
+        AvroValue::Union(_, inner) => avro_value_to_json(*inner, col_name, expected),
+        AvroValue::Null => Ok(Value::Null),
+        AvroValue::Boolean(b) => Ok(Value::Bool(b)),
+        AvroValue::Int(i) | AvroValue::Date(i) | AvroValue::TimeMillis(i) => Ok(Value::from(i)),
+        AvroValue::Long(l)
+        | AvroValue::TimestampMicros(l)
+        | AvroValue::LocalTimestampMicros(l)
+        | AvroValue::TimeMicros(l) => Ok(Value::from(l)),
+        AvroValue::TimestampMillis(ms) | AvroValue::LocalTimestampMillis(ms) => {
+            Ok(Value::from(ms.saturating_mul(1000)))
+        }
+        AvroValue::TimestampNanos(ns) | AvroValue::LocalTimestampNanos(ns) => {
+            Ok(Value::from(ns / 1000))
+        }
+        AvroValue::Float(f) => serde_json::Number::from_f64(f as f64)
+            .map(Value::Number)
+            .ok_or_else(|| {
+                SinkError::InvalidPayload(format!("non-finite Avro float in '{col_name}'"))
+            }),
+        AvroValue::Double(d) => serde_json::Number::from_f64(d)
+            .map(Value::Number)
+            .ok_or_else(|| {
+                SinkError::InvalidPayload(format!("non-finite Avro double in '{col_name}'"))
+            }),
+        AvroValue::String(s) | AvroValue::Enum(_, s) => Ok(Value::String(s)),
+        AvroValue::Uuid(u) => Ok(Value::String(u.to_string())),
+        AvroValue::Bytes(b) | AvroValue::Fixed(_, b) => match expected {
+            Some(ColumnType::String | ColumnType::Json) => {
+                let s = String::from_utf8(b).map_err(|e| {
+                    SinkError::InvalidPayload(format!(
+                        "invalid UTF-8 Avro bytes for string column '{col_name}': {e}"
+                    ))
+                })?;
+                Ok(Value::String(s))
+            }
+            _ => Ok(Value::String(
+                base64::engine::general_purpose::STANDARD.encode(&b),
+            )),
+        },
+        AvroValue::Array(items) => {
+            if expected == Some(ColumnType::Json) {
+                let converted: Result<Vec<Value>, SinkError> = items
+                    .into_iter()
+                    .map(|item| avro_value_to_json(item, col_name, Some(ColumnType::Json)))
+                    .collect();
+                Ok(Value::Array(converted?))
+            } else {
+                Err(type_incompatible(
+                    col_name,
+                    expected.map(ColumnType::sql_name).unwrap_or("SCALAR"),
+                    "AVRO_ARRAY",
+                ))
+            }
+        }
+        AvroValue::Map(map) => {
+            if expected == Some(ColumnType::Json) {
+                let mut out = Map::new();
+                for (k, v) in map {
+                    out.insert(k, avro_value_to_json(v, col_name, Some(ColumnType::Json))?);
+                }
+                Ok(Value::Object(out))
+            } else {
+                Err(type_incompatible(
+                    col_name,
+                    expected.map(ColumnType::sql_name).unwrap_or("SCALAR"),
+                    "AVRO_MAP",
+                ))
+            }
+        }
+        AvroValue::Record(fields) => {
+            if expected == Some(ColumnType::Json) {
+                let mut out = Map::new();
+                for (k, v) in fields {
+                    out.insert(k, avro_value_to_json(v, col_name, Some(ColumnType::Json))?);
+                }
+                Ok(Value::Object(out))
+            } else {
+                Err(type_incompatible(
+                    col_name,
+                    expected.map(ColumnType::sql_name).unwrap_or("SCALAR"),
+                    "AVRO_RECORD",
+                ))
+            }
+        }
+        AvroValue::Decimal(_) | AvroValue::BigDecimal(_) | AvroValue::Duration(_) => {
+            Err(type_incompatible(
+                col_name,
+                expected.map(ColumnType::sql_name).unwrap_or("SCALAR"),
+                "AVRO_LOGICAL_UNSUPPORTED",
+            ))
+        }
+    }
 }
 
 fn build_field_number_map(

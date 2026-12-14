@@ -12,10 +12,10 @@ keywords = ["databricks", "zerobus", "grpc", "arrow-flight", "otlp"]
 categories = ["network-programming", "web-programming"]
 
 [dependencies]
-zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
-zerobus-auth = { version = "0.1.0", path = "../zerobus-auth" }
-zerobus-sink = { version = "0.1.0", path = "../zerobus-sink" }
-zerobus-vcr = { version = "0.1.0", path = "../zerobus-vcr" }
+zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.2.0", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.2.0", path = "../zerobus-sink" }
+zerobus-vcr = { version = "0.2.0", path = "../zerobus-vcr" }
 arrow.workspace = true
 arrow-flight.workspace = true
 axum.workspace = true
@@ -27,10 +27,12 @@ hex.workspace = true
 hyper.workspace = true
 hyper-util.workspace = true
 prost.workspace = true
+prost-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde_urlencoded.workspace = true
 snap.workspace = true
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls.workspace = true
@@ -42,13 +44,12 @@ uuid.workspace = true
 zstd.workspace = true
 
 [dev-dependencies]
+apache-avro.workspace = true
 databricks-zerobus-ingest-sdk = { version = "3.3", features = ["testing"] }
 deltalake.workspace = true
-prost-types.workspace = true
 rdkafka = { version = "0.37", features = ["cmake-build"] }
 proptest.workspace = true
 reqwest.workspace = true
 rumqttc = { version = "0.25", default-features = false }
-tempfile.workspace = true
 tracing-subscriber.workspace = true
 url.workspace = true

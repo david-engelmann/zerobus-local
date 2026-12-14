@@ -3,6 +3,7 @@
 pub mod delta;
 pub mod iceberg;
 pub mod relay;
+pub mod stream_state;
 pub mod traits;
 pub mod validator;
 
@@ -10,13 +11,18 @@ use thiserror::Error;
 use zerobus_proto::ProtoError;
 
 pub use delta::{
-    inspect_delta_table, local_delta_exists, read_delta_table_rows, record_batch_to_json_rows,
-    resolve_table_url, DeltaSinkConfig, DeltaTableSink,
+    compact_delta_table, inspect_delta_table, local_delta_exists, read_delta_table_rows,
+    record_batch_to_json_rows, resolve_table_url, vacuum_delta_table, CompactionReport,
+    DeltaSinkConfig, DeltaTableSink, VacuumReport,
 };
 pub use iceberg::{IcebergCatalogConfig, IcebergRestSinkStub, IcebergTableSink};
 pub use relay::{EdgeRelaySink, FileEdgeRelay};
+pub use stream_state::{NewPersistentStream, PersistentStreamRecord, PersistentStreamStore};
 pub use traits::{CommitAck, TableInspection, TableSink};
-pub use validator::{decode_proto_record, validate_and_convert_json_batch, validate_arrow_batch};
+pub use validator::{
+    decode_avro_record, decode_proto_record, validate_and_convert_json_batch, validate_arrow_batch,
+    validate_avro_schema,
+};
 
 #[derive(Debug, Error)]
 pub enum SinkError {
@@ -188,7 +194,7 @@ mod tests {
         let uri =
             url::Url::from_directory_path(dir.path().join("main").join("telemetry").join("events"))
                 .unwrap();
-        let opened = deltalake::open_table(uri).await.unwrap();
+        let opened = deltalake::open_table(uri.clone()).await.unwrap();
         assert!(opened.version().unwrap() >= 2);
 
         let inspected = sink.inspect_table(&tbl, 10).await.unwrap();
@@ -197,6 +203,121 @@ mod tests {
         assert_eq!(inspected.rows.len(), 2);
 
         sink.shutdown().await.unwrap();
+
+        // Compact 2 parquet files into 1, verify row count & version bump, then vacuum
+        let compaction = compact_delta_table(&tbl, &uri, &Default::default())
+            .await
+            .unwrap();
+        assert!(compaction.files_before >= 2);
+        assert_eq!(compaction.files_after, 1);
+        assert_eq!(compaction.rows_compacted, 2);
+        assert!(compaction.version_after > compaction.version_before);
+
+        let after_compact = inspect_delta_table(&tbl, &uri, &Default::default(), 10)
+            .await
+            .unwrap();
+        assert_eq!(after_compact.file_count, 1);
+        assert_eq!(after_compact.rows.len(), 2);
+
+        let vacuum_dry = vacuum_delta_table(&tbl, &uri, &Default::default(), 0, true)
+            .await
+            .unwrap();
+        assert!(vacuum_dry.dry_run);
+        assert!(!vacuum_dry.files_deleted.is_empty());
+
+        let vacuum_real = vacuum_delta_table(&tbl, &uri, &Default::default(), 0, false)
+            .await
+            .unwrap();
+        assert!(!vacuum_real.dry_run);
+    }
+
+    #[tokio::test]
+    async fn avro_validator_and_stream_state_store_roundtrip() {
+        use apache_avro::{types::Value as AvroValue, writer::datum::GenericDatumWriter};
+
+        let dir = TempDir::new().unwrap();
+        let store = PersistentStreamStore::open(dir.path().to_str().unwrap()).unwrap();
+        let created = store
+            .create_stream(NewPersistentStream {
+                table_name: "main.telemetry.events".into(),
+                record_type: 4,
+                descriptor_proto: None,
+                avro_schema_json: Some("{}".into()),
+            })
+            .await
+            .unwrap();
+        store.commit_offset(&created.stream_id, 5).await.unwrap();
+        drop(store);
+
+        let reloaded = PersistentStreamStore::open(dir.path().to_str().unwrap()).unwrap();
+        let rec = reloaded.get_stream(&created.stream_id).await.unwrap();
+        assert_eq!(rec.last_committed_offset, Some(5));
+        assert!(!rec.retired);
+        assert!(reloaded
+            .retire_stream(&created.stream_id, Some("main.telemetry.events"))
+            .await
+            .unwrap());
+
+        let reloaded_after_retire =
+            PersistentStreamStore::open(dir.path().to_str().unwrap()).unwrap();
+        assert!(
+            reloaded_after_retire
+                .get_stream(&created.stream_id)
+                .await
+                .unwrap()
+                .retired
+        );
+
+        // Avro datum encode -> decode -> Delta batch roundtrip
+        let table_schema = events_schema();
+        let avro_json = r#"{
+            "type": "record",
+            "name": "TelemetryEvent",
+            "fields": [
+                {"name": "event_id", "type": "string"},
+                {"name": "agent_id", "type": "string"},
+                {"name": "tool_name", "type": ["null", "string"]},
+                {"name": "latency_ms", "type": "long"},
+                {"name": "verdict", "type": "string"},
+                {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-micros"}}
+            ]
+        }"#;
+        let parsed = validate_avro_schema(&table_schema, avro_json).unwrap();
+        let datum = AvroValue::Record(vec![
+            ("event_id".into(), AvroValue::String("avro-1".into())),
+            ("agent_id".into(), AvroValue::String("agent-avro".into())),
+            (
+                "tool_name".into(),
+                AvroValue::Union(1, Box::new(AvroValue::String("search".into()))),
+            ),
+            ("latency_ms".into(), AvroValue::Long(19)),
+            ("verdict".into(), AvroValue::String("PASS".into())),
+            (
+                "event_time".into(),
+                AvroValue::TimestampMicros(1_796_904_000_000_000),
+            ),
+        ]);
+        let bytes = GenericDatumWriter::builder(&parsed)
+            .build()
+            .unwrap()
+            .write_value_to_vec(datum)
+            .unwrap();
+
+        let sink = DeltaTableSink::new(DeltaSinkConfig {
+            root: dir.path().join("delta").to_string_lossy().to_string(),
+            flush_interval_ms: 25,
+            max_batch_rows: 100,
+            storage_options: Default::default(),
+        });
+        let tbl = table_schema.table.clone();
+        sink.register_table(table_schema).await.unwrap();
+        let ack = sink.ingest_avro(&tbl, avro_json, &[bytes]).await.unwrap();
+        assert_eq!(ack.rows_committed, 1);
+        let rows = sink.read_rows(&tbl, 10).await.unwrap();
+        assert_eq!(rows[0]["event_id"], "avro-1");
+        assert_eq!(rows[0]["latency_ms"], 19);
+        sink.drop_table(&tbl).await.unwrap();
+        assert!(sink.list_tables().await.is_empty());
     }
 
     #[test]

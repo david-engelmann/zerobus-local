@@ -448,3 +448,204 @@ fn cli_help_documents_exit_codes_and_returns_expected_codes() {
         String::from_utf8_lossy(&dirty_vcr.stderr)
     );
 }
+
+#[tokio::test]
+async fn cli_init_zero_config_compact_vacuum_and_table_lifecycle() {
+    let dir = TempDir::new().unwrap();
+    let cfg_path = dir.path().join("zerobus.toml");
+
+    // 1. `zerobusd init` creates zerobus.toml + schema.sql and respects --force
+    let init_out = Command::new(zerobusd_bin())
+        .args(["init", "--out", cfg_path.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(
+        init_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&init_out.stderr)
+    );
+    assert!(cfg_path.exists());
+    assert!(dir.path().join("schema.sql").exists());
+
+    let no_force = Command::new(zerobusd_bin())
+        .args(["init", "--out", cfg_path.to_str().unwrap()])
+        .output()
+        .unwrap();
+    assert!(!no_force.status.success());
+
+    let with_force = Command::new(zerobusd_bin())
+        .args(["init", "--out", cfg_path.to_str().unwrap(), "--force"])
+        .output()
+        .unwrap();
+    assert!(with_force.status.success());
+
+    // 2. Zero-config `zerobusd token mint` (in empty dir with no examples/zerobus.toml)
+    let tok_out = Command::new(zerobusd_bin())
+        .current_dir(dir.path())
+        .args(["token", "mint", "--client-id", "sp-agent-ingest", "--raw"])
+        .output()
+        .unwrap();
+    assert!(
+        tok_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&tok_out.stderr)
+    );
+    let jwt = String::from_utf8_lossy(&tok_out.stdout).trim().to_string();
+    assert_eq!(jwt.split('.').count(), 3);
+
+    // 3. `zerobusd compact` & `zerobusd vacuum`
+    let delta_root = dir.path().join("delta-compact");
+    let schema = zerobus_proto::TableSchema::from_sql_ddl(
+        &std::fs::read_to_string(dir.path().join("schema.sql")).unwrap(),
+        None,
+    )
+    .unwrap();
+    let tbl_id = schema.table.clone();
+    let sink = zerobus_sink::DeltaTableSink::new(zerobus_sink::DeltaSinkConfig {
+        root: delta_root.to_string_lossy().to_string(),
+        flush_interval_ms: 25,
+        max_batch_rows: 100,
+        storage_options: Default::default(),
+    });
+    zerobus_sink::TableSink::register_table(&sink, schema)
+        .await
+        .unwrap();
+    for i in 0..2 {
+        zerobus_sink::TableSink::ingest_json(
+            &sink,
+            &tbl_id,
+            &[serde_json::json!({
+                "event_id": format!("c-{i}"),
+                "agent_id": "cli-compact",
+                "tool_name": "compact",
+                "latency_ms": i + 1,
+                "verdict": "PASS",
+                "event_time": "2026-12-14T00:00:00Z"
+            })],
+        )
+        .await
+        .unwrap();
+    }
+    zerobus_sink::TableSink::shutdown(&sink).await.unwrap();
+
+    let compact_cfg = dir.path().join("compact.toml");
+    std::fs::write(
+        &compact_cfg,
+        format!(
+            "[server]\n[storage]\nroot = \"{}\"\n[auth]\nissuer = \"http://127.0.0.1:8080/oidc/v1/token\"\njwt_secret = \"compact-secret\"\n",
+            delta_root.display()
+        ),
+    )
+    .unwrap();
+
+    let compact_out = Command::new(zerobusd_bin())
+        .args([
+            "compact",
+            "--config",
+            compact_cfg.to_str().unwrap(),
+            "--table",
+            "main.telemetry.events",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        compact_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&compact_out.stderr)
+    );
+    let creport: serde_json::Value = serde_json::from_slice(&compact_out.stdout).unwrap();
+    assert!(creport["files_before"].as_u64().unwrap() >= 2);
+    assert_eq!(creport["files_after"], 1);
+    assert_eq!(creport["rows_compacted"], 2);
+
+    let vacuum_out = Command::new(zerobusd_bin())
+        .args([
+            "vacuum",
+            "--config",
+            compact_cfg.to_str().unwrap(),
+            "--table",
+            "main.telemetry.events",
+            "--retention-hours",
+            "0",
+        ])
+        .output()
+        .unwrap();
+    assert!(
+        vacuum_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&vacuum_out.stderr)
+    );
+
+    // 4. `zerobusd table {create, list, drop}` against live ZerobusTestServer
+    let srv = zerobus_frontends::ZerobusTestServer::start().await.unwrap();
+    let http_url = srv.http_url();
+    let bearer_tok = srv.mint_token("sp-agent-ingest").unwrap();
+
+    let create_out = tokio::task::spawn_blocking({
+        let url = http_url.clone();
+        let tok = bearer_tok.clone();
+        move || {
+            Command::new(zerobusd_bin())
+                .args([
+                    "table",
+                    "create",
+                    "--endpoint",
+                    &url,
+                    "--bearer-token",
+                    &tok,
+                    "--sql",
+                    "CREATE TABLE main.telemetry.cli_table (k STRING NOT NULL, v BIGINT) USING DELTA;",
+                ])
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(
+        create_out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&create_out.stderr)
+    );
+
+    let list_out = tokio::task::spawn_blocking({
+        let url = http_url.clone();
+        let tok = bearer_tok.clone();
+        move || {
+            Command::new(zerobusd_bin())
+                .args(["table", "list", "--endpoint", &url, "--bearer-token", &tok])
+                .output()
+                .unwrap()
+        }
+    })
+    .await
+    .unwrap();
+    assert!(list_out.status.success());
+    let listed: serde_json::Value = serde_json::from_slice(&list_out.stdout).unwrap();
+    assert!(listed
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t["full_name"] == "main.telemetry.cli_table"));
+
+    let drop_out = tokio::task::spawn_blocking(move || {
+        Command::new(zerobusd_bin())
+            .args([
+                "table",
+                "drop",
+                "--endpoint",
+                &http_url,
+                "--bearer-token",
+                &bearer_tok,
+                "--table",
+                "main.telemetry.cli_table",
+            ])
+            .output()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    assert!(drop_out.status.success());
+
+    srv.shutdown().await;
+}

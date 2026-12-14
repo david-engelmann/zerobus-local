@@ -6,10 +6,11 @@ use arrow::array::RecordBatch;
 use axum::http::StatusCode;
 use serde_json::Value;
 use thiserror::Error;
+use tokio::sync::watch;
 use tonic::Status;
 use zerobus_auth::{AuthError, AuthManager};
-use zerobus_proto::{ProtoError, SchemaValidationCause, TableIdentifier, UcTableInfo};
-use zerobus_sink::{CommitAck, SinkError, TableInspection, TableSink};
+use zerobus_proto::{ProtoError, SchemaValidationCause, TableIdentifier, TableSchema, UcTableInfo};
+use zerobus_sink::{CommitAck, PersistentStreamStore, SinkError, TableInspection, TableSink};
 use zerobus_vcr::{VcrInteraction, VcrRecorder};
 
 use crate::fault::{FaultController, FaultMode};
@@ -142,28 +143,33 @@ pub struct VcrCaptureTarget {
 pub struct IngestPipeline {
     pub auth: Arc<AuthManager>,
     pub sink: Arc<dyn TableSink>,
+    pub streams: Arc<PersistentStreamStore>,
     pub fault: FaultController,
     pub default_otlp_table: TableIdentifier,
     pub metrics: Arc<MetricsRegistry>,
     pub vcr_capture: Option<VcrCaptureTarget>,
     pub endpoints: Arc<OnceLock<BoundAddresses>>,
+    pub shutdown_rx: Arc<OnceLock<watch::Receiver<bool>>>,
 }
 
 impl IngestPipeline {
     pub fn new(
         auth: Arc<AuthManager>,
         sink: Arc<dyn TableSink>,
+        streams: Arc<PersistentStreamStore>,
         fault: FaultController,
         default_otlp_table: TableIdentifier,
     ) -> Self {
         Self {
             auth,
             sink,
+            streams,
             fault,
             default_otlp_table,
             metrics: Arc::new(MetricsRegistry::new()),
             vcr_capture: None,
             endpoints: Arc::new(OnceLock::new()),
+            shutdown_rx: Arc::new(OnceLock::new()),
         }
     }
 
@@ -255,7 +261,32 @@ impl IngestPipeline {
                 tokio::time::sleep(Duration::from_millis(ms)).await;
                 Ok(())
             }
+            FaultMode::CloseStreamMs(_) => Ok(()),
         }
+    }
+
+    /// Create and initialize a new Delta table dynamically via UC REST/CLI APIs.
+    pub async fn create_uc_table(
+        &self,
+        bearer: Option<&str>,
+        schema: TableSchema,
+    ) -> Result<UcTableInfo, PipelineError> {
+        self.authorize_ingest(bearer, &schema.table)?;
+        let table_id = schema.table.clone();
+        self.sink.register_table(schema).await?;
+        let registered = self.sink.get_table_schema(&table_id).await?;
+        let location = self.sink.table_location(&table_id).await?;
+        Ok(registered.to_uc_table_info(&location))
+    }
+
+    /// Drop an existing table dynamically via UC REST/CLI APIs.
+    pub async fn drop_uc_table(
+        &self,
+        bearer: Option<&str>,
+        table: &TableIdentifier,
+    ) -> Result<(), PipelineError> {
+        self.authorize_ingest(bearer, table)?;
+        self.sink.drop_table(table).await.map_err(Into::into)
     }
 
     pub async fn get_uc_table_info(
@@ -355,6 +386,24 @@ impl IngestPipeline {
         let res = self
             .sink
             .ingest_proto(table, descriptor_bytes, records)
+            .await
+            .map_err(Into::into);
+        self.track_result(&res);
+        res
+    }
+
+    pub async fn ingest_avro(
+        &self,
+        bearer: Option<&str>,
+        table: &TableIdentifier,
+        avro_schema_json: &str,
+        records: &[Vec<u8>],
+    ) -> Result<CommitAck, PipelineError> {
+        self.authorize_ingest(bearer, table)?;
+        self.pre_sink_fault_check().await?;
+        let res = self
+            .sink
+            .ingest_avro(table, avro_schema_json, records)
             .await
             .map_err(Into::into);
         self.track_result(&res);

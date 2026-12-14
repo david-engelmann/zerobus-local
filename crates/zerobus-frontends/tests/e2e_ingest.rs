@@ -1140,3 +1140,440 @@ async fn e2e_vcr_live_recording_scrubs_on_shutdown() {
     assert_eq!(loaded.len(), 1);
     assert_eq!(loaded[0].1.interactions.len(), 2);
 }
+
+#[tokio::test]
+async fn e2e_avro_persistent_stream_retire_close_signal_and_dynamic_tables() {
+    use apache_avro::{
+        types::Value as AvroValue, writer::datum::GenericDatumWriter, Schema as AvroSchema,
+    };
+    use zerobus_frontends::ZerobusTestServer;
+    use zerobus_proto::pb::databricks::zerobus::{
+        ingest_record_batch_request, persistent_stream_request, persistent_stream_response,
+        retire_stream_request, AvroRecordBatch, CreatePersistentStreamRequest,
+        IngestRecordBatchRequest, PersistentStreamRequest, ResumeIngestStreamRequest,
+        RetireStreamRequest,
+    };
+
+    let srv = ZerobusTestServer::start().await.unwrap();
+    let http = reqwest::Client::new();
+    let http_base = srv.http_url();
+    let grpc_base = srv.grpc_endpoint();
+    let token = fetch_oauth_token(&http, &http_base, srv.client_id(), srv.client_secret()).await;
+    let bearer = format!("Bearer {token}");
+
+    let channel = Endpoint::from_shared(grpc_base.clone())
+        .unwrap()
+        .connect()
+        .await
+        .unwrap();
+    let mut client = ZerobusClient::new(channel);
+
+    // 1. Avro EphemeralStream (single + batch) + invalid Avro rejections
+    let avro_schema_json = r#"{
+        "type": "record",
+        "name": "TelemetryEvent",
+        "fields": [
+            {"name": "event_id", "type": "string"},
+            {"name": "agent_id", "type": "string"},
+            {"name": "tool_name", "type": ["null", "string"]},
+            {"name": "latency_ms", "type": "long"},
+            {"name": "verdict", "type": "string"},
+            {"name": "event_time", "type": {"type": "long", "logicalType": "timestamp-micros"}}
+        ]
+    }"#;
+    let parsed_avro = AvroSchema::parse_str(avro_schema_json).unwrap();
+    let encode_avro_row = |id: &str, latency: i64| -> Vec<u8> {
+        let datum = AvroValue::Record(vec![
+            ("event_id".into(), AvroValue::String(id.into())),
+            ("agent_id".into(), AvroValue::String("avro-agent".into())),
+            (
+                "tool_name".into(),
+                AvroValue::Union(1, Box::new(AvroValue::String("avro_tool".into()))),
+            ),
+            ("latency_ms".into(), AvroValue::Long(latency)),
+            ("verdict".into(), AvroValue::String("PASS".into())),
+            (
+                "event_time".into(),
+                AvroValue::TimestampMicros(1_796_904_000_000_000),
+            ),
+        ]);
+        GenericDatumWriter::builder(&parsed_avro)
+            .build()
+            .unwrap()
+            .write_value_to_vec(datum)
+            .unwrap()
+    };
+
+    {
+        let (tx, rx) = mpsc::channel(8);
+        let mut req = Request::new(ReceiverStream::new(rx));
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        tx.send(EphemeralStreamRequest {
+            payload: Some(ephemeral_stream_request::Payload::CreateStream(
+                CreateIngestStreamRequest {
+                    table_name: Some("main.telemetry.events".into()),
+                    descriptor_proto: None,
+                    record_type: Some(RecordType::Avro as i32),
+                    avro_schema_json: Some(avro_schema_json.into()),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+
+        let mut stream = client.ephemeral_stream(req).await.unwrap().into_inner();
+        let created = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            created.payload,
+            Some(ephemeral_stream_response::Payload::CreateStreamResponse(_))
+        ));
+
+        tx.send(EphemeralStreamRequest {
+            payload: Some(ephemeral_stream_request::Payload::IngestRecord(
+                IngestRecordRequest {
+                    offset_id: Some(0),
+                    record: Some(ingest_record_request::Record::AvroEncodedRecord(
+                        encode_avro_row("avro-e2e-0", 12),
+                    )),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let ack0 = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            ack0.payload,
+            Some(ephemeral_stream_response::Payload::IngestRecordResponse(r))
+                if r.durability_ack_up_to_offset == Some(0)
+        ));
+
+        tx.send(EphemeralStreamRequest {
+            payload: Some(ephemeral_stream_request::Payload::IngestRecordBatch(
+                IngestRecordBatchRequest {
+                    offset_id: Some(1),
+                    batch: Some(ingest_record_batch_request::Batch::AvroBatch(
+                        AvroRecordBatch {
+                            records: vec![
+                                encode_avro_row("avro-e2e-1", 15),
+                                encode_avro_row("avro-e2e-2", 20),
+                            ],
+                        },
+                    )),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let ack1 = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            ack1.payload,
+            Some(ephemeral_stream_response::Payload::IngestRecordResponse(r))
+                if r.durability_ack_up_to_offset == Some(1)
+        ));
+        drop(tx);
+    }
+
+    // 2. PersistentStream create -> ingest -> resume -> deduplicate -> ingest -> retire -> reject resume
+    let stream_id: String;
+    {
+        let (tx, rx) = mpsc::channel(8);
+        let mut req = Request::new(ReceiverStream::new(rx));
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        tx.send(PersistentStreamRequest {
+            payload: Some(persistent_stream_request::Payload::CreateStream(
+                CreatePersistentStreamRequest {
+                    create_stream: Some(CreateIngestStreamRequest {
+                        table_name: Some("main.telemetry.events".into()),
+                        descriptor_proto: None,
+                        record_type: Some(RecordType::Json as i32),
+                        avro_schema_json: None,
+                    }),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+
+        let mut stream = client.persistent_stream(req).await.unwrap().into_inner();
+        let created = stream.next().await.unwrap().unwrap();
+        stream_id = match created.payload {
+            Some(persistent_stream_response::Payload::CreateStreamResponse(c)) => {
+                c.stream_id.unwrap()
+            }
+            other => panic!("unexpected create response: {other:?}"),
+        };
+
+        for idx in 0..=1i64 {
+            tx.send(PersistentStreamRequest {
+                payload: Some(persistent_stream_request::Payload::IngestRecord(
+                    IngestRecordRequest {
+                        offset_id: Some(idx),
+                        record: Some(ingest_record_request::Record::JsonRecord(
+                            json!({
+                                "event_id": format!("persist-{idx}"),
+                                "agent_id": "persist-agent",
+                                "tool_name": "pstream",
+                                "latency_ms": 10 + idx,
+                                "verdict": "PASS",
+                                "event_time": "2026-12-14T00:00:00Z"
+                            })
+                            .to_string(),
+                        )),
+                    },
+                )),
+            })
+            .await
+            .unwrap();
+            let ack = stream.next().await.unwrap().unwrap();
+            assert!(matches!(
+                ack.payload,
+                Some(persistent_stream_response::Payload::IngestRecordResponse(r))
+                    if r.durability_ack_up_to_offset == Some(idx)
+            ));
+        }
+        drop(tx);
+    }
+
+    // Resume and replay offset 1 (must deduplicate without adding duplicate row!) + send offset 2
+    {
+        let (tx, rx) = mpsc::channel(8);
+        let mut req = Request::new(ReceiverStream::new(rx));
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        tx.send(PersistentStreamRequest {
+            payload: Some(persistent_stream_request::Payload::ResumeStream(
+                ResumeIngestStreamRequest {
+                    identifier: Some(
+                        zerobus_proto::pb::databricks::zerobus::resume_ingest_stream_request::Identifier::StreamId(
+                            stream_id.clone(),
+                        ),
+                    ),
+                    descriptor_proto: None,
+                    record_type: Some(RecordType::Json as i32),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+
+        let mut stream = client.persistent_stream(req).await.unwrap().into_inner();
+        let resumed = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            resumed.payload,
+            Some(persistent_stream_response::Payload::ResumeStreamResponse(r))
+                if r.last_committed_offset == Some(1)
+        ));
+
+        // Re-send already committed offset 1 -> acked as 1 without inserting duplicate
+        tx.send(PersistentStreamRequest {
+            payload: Some(persistent_stream_request::Payload::IngestRecord(
+                IngestRecordRequest {
+                    offset_id: Some(1),
+                    record: Some(ingest_record_request::Record::JsonRecord(
+                        json!({
+                            "event_id": "persist-1-dup",
+                            "agent_id": "persist-agent",
+                            "tool_name": "pstream",
+                            "latency_ms": 999,
+                            "verdict": "PASS",
+                            "event_time": "2026-12-14T00:00:00Z"
+                        })
+                        .to_string(),
+                    )),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let dup_ack = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            dup_ack.payload,
+            Some(persistent_stream_response::Payload::IngestRecordResponse(r))
+                if r.durability_ack_up_to_offset == Some(1)
+        ));
+
+        // Send new offset 2
+        tx.send(PersistentStreamRequest {
+            payload: Some(persistent_stream_request::Payload::IngestRecord(
+                IngestRecordRequest {
+                    offset_id: Some(2),
+                    record: Some(ingest_record_request::Record::JsonRecord(
+                        json!({
+                            "event_id": "persist-2",
+                            "agent_id": "persist-agent",
+                            "tool_name": "pstream",
+                            "latency_ms": 12,
+                            "verdict": "PASS",
+                            "event_time": "2026-12-14T00:00:02Z"
+                        })
+                        .to_string(),
+                    )),
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let ack2 = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            ack2.payload,
+            Some(persistent_stream_response::Payload::IngestRecordResponse(r))
+                if r.durability_ack_up_to_offset == Some(2)
+        ));
+        drop(tx);
+    }
+
+    // RetireStream (twice, idempotent) then verify ResumeStream returns FAILED_PRECONDITION
+    for _ in 0..2 {
+        let mut rreq = Request::new(RetireStreamRequest {
+            table_name: Some("main.telemetry.events".into()),
+            identifier: Some(retire_stream_request::Identifier::StreamId(
+                stream_id.clone(),
+            )),
+        });
+        rreq.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        client.retire_stream(rreq).await.unwrap();
+    }
+    {
+        let (tx, rx) = mpsc::channel(4);
+        let mut req = Request::new(ReceiverStream::new(rx));
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        tx.send(PersistentStreamRequest {
+            payload: Some(persistent_stream_request::Payload::ResumeStream(
+                ResumeIngestStreamRequest {
+                    identifier: Some(
+                        zerobus_proto::pb::databricks::zerobus::resume_ingest_stream_request::Identifier::StreamId(
+                            stream_id.clone(),
+                        ),
+                    ),
+                    descriptor_proto: None,
+                    record_type: None,
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let mut stream = client.persistent_stream(req).await.unwrap().into_inner();
+        let err = stream.next().await.unwrap().unwrap_err();
+        assert_eq!(err.code(), Code::FailedPrecondition);
+    }
+
+    // Verify Delta rows: 3 Avro + 3 persistent = 6 rows (no duplicate for offset 1)
+    let inspected = srv.inspect("main.telemetry.events", 50).await.unwrap();
+    assert_eq!(inspected.rows.len(), 6);
+    assert!(!inspected
+        .rows
+        .iter()
+        .any(|r| r["event_id"] == "persist-1-dup"));
+
+    // 3. CloseStreamSignal + live /api/2.1/zerobus/fault API
+    {
+        let (tx, rx) = mpsc::channel(4);
+        let mut req = Request::new(ReceiverStream::new(rx));
+        req.metadata_mut().insert(
+            "authorization",
+            MetadataValue::try_from(bearer.as_str()).unwrap(),
+        );
+        tx.send(EphemeralStreamRequest {
+            payload: Some(ephemeral_stream_request::Payload::CreateStream(
+                CreateIngestStreamRequest {
+                    table_name: Some("main.telemetry.events".into()),
+                    descriptor_proto: None,
+                    record_type: Some(RecordType::Json as i32),
+                    avro_schema_json: None,
+                },
+            )),
+        })
+        .await
+        .unwrap();
+        let mut stream = client.ephemeral_stream(req).await.unwrap().into_inner();
+        let _ = stream.next().await.unwrap().unwrap();
+
+        let fault_resp = http
+            .post(format!("{http_base}/api/2.1/zerobus/fault"))
+            .header("authorization", &bearer)
+            .json(&json!({ "fault": "close-stream:2000ms" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(fault_resp.status(), 200);
+        let sig = stream.next().await.unwrap().unwrap();
+        assert!(matches!(
+            sig.payload,
+            Some(ephemeral_stream_response::Payload::CloseStreamSignal(s))
+                if s.duration.as_ref().is_some_and(|d| d.seconds == 2)
+        ));
+        let reset = http
+            .post(format!("{http_base}/api/2.1/zerobus/fault"))
+            .header("authorization", &bearer)
+            .json(&json!({ "fault": "none" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(reset.status(), 200);
+        drop(tx);
+    }
+
+    // 4. Dynamic UC Create / Ingest / Drop Table
+    let create_tbl = http
+        .post(format!("{http_base}/api/2.1/unity-catalog/tables"))
+        .header("authorization", &bearer)
+        .json(&json!({
+            "sql": "CREATE TABLE main.telemetry.dynamic_metrics (metric_id STRING NOT NULL, val BIGINT NOT NULL) USING DELTA;"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(create_tbl.status(), 200);
+
+    let ins = http
+        .post(format!(
+            "{http_base}/zerobus/v1/tables/main.telemetry.dynamic_metrics/insert"
+        ))
+        .header("authorization", &bearer)
+        .json(&json!([{ "metric_id": "m1", "val": 42 }]))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(ins.status(), 200);
+    let dyn_insp = srv
+        .inspect("main.telemetry.dynamic_metrics", 10)
+        .await
+        .unwrap();
+    assert_eq!(dyn_insp.rows.len(), 1);
+
+    let del_tbl = http
+        .delete(format!(
+            "{http_base}/api/2.1/unity-catalog/tables/main.telemetry.dynamic_metrics"
+        ))
+        .header("authorization", &bearer)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(del_tbl.status(), 200);
+
+    let get_after_del = http
+        .get(format!(
+            "{http_base}/api/2.1/unity-catalog/tables/main.telemetry.dynamic_metrics"
+        ))
+        .header("authorization", &bearer)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(get_after_del.status(), 404);
+
+    srv.shutdown().await;
+}

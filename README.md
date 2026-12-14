@@ -11,18 +11,25 @@
 - `protobuf-compiler` (`protoc`)
 - `cmake` and a C/C++ compiler (for `rdkafka` integration tests)
 
-### Build from source
+### Install prebuilt binary or from source
 
 ```bash
+# Prebuilt binary via cargo-binstall (Linux x86_64, macOS arm64/x86_64)
+cargo binstall zerobusd
+
+# Or build from crates.io / source
+cargo install zerobusd
 cargo build --bin zerobusd
 ```
 
-### Quickstart (Official Databricks Zerobus SDK -> Local Delta Lake)
+### Quickstart (Zero-Config Local Daemon -> Rust or Python SDK -> Local Delta Lake)
 
-In terminal 1, start `zerobusd` (binds to `127.0.0.1` by default, serves embedded Web Console UI at `http://127.0.0.1:8080/`):
+In terminal 1, start `zerobusd` with zero configuration required (auto-binds to `127.0.0.1`, serves embedded Web Console v2 at `http://127.0.0.1:8080/`, or pass `--config examples/zerobus.toml`):
 
 ```bash
-cargo run -p zerobusd -- serve --config examples/zerobus.toml
+zerobusd serve
+# Or scaffold an editable zerobus.toml + schema.sql first:
+zerobusd init && zerobusd serve --config zerobus.toml
 ```
 
 In terminal 2, run the included official SDK quickstart (`databricks-zerobus-ingest-sdk v3.3.0`) and inspect the committed Delta Lake table:
@@ -61,14 +68,39 @@ Ingested and flushed 1 record via official databricks-zerobus-ingest-sdk (offset
 }
 ```
 
-Alternatively, test direct REST + OAuth 2.0 ingestion with `curl`:
+Alternatively, run the included **official Python SDK** quickstart (`examples/python_sdk_quickstart.py` using `databricks-zerobus-ingest-sdk`):
 
 ```bash
-TOKEN=$(cargo run -q -p zerobusd -- token mint --config examples/zerobus.toml --client-id sp-agent-ingest --raw)
+uv run --with databricks-zerobus-ingest-sdk python3 examples/python_sdk_quickstart.py
+```
+
+Or test direct REST + OAuth 2.0 ingestion, dynamic table lifecycle, and Delta maintenance from the CLI:
+
+```bash
+TOKEN=$(cargo run -q -p zerobusd -- token mint --client-id sp-agent-ingest --raw)
 curl -sf http://127.0.0.1:8080/zerobus/v1/tables/main.telemetry.events/insert \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"event_id":"curl-1","agent_id":"cli","tool_name":"curl","latency_ms":5,"verdict":"PASS","event_time":1796904000000000}'
+
+# Dynamically create/list/drop UC Delta tables & compact/vacuum Parquet files
+cargo run -p zerobusd -- table list
+cargo run -p zerobusd -- table create --sql "CREATE TABLE main.telemetry.app_logs (id STRING NOT NULL, msg STRING) USING DELTA;"
+cargo run -p zerobusd -- compact --table main.telemetry.events
+cargo run -p zerobusd -- vacuum --table main.telemetry.events --retention-hours 0
+```
+
+## Embeddable In-Process Rust Test Harness
+
+Use `zerobus_frontends::ZerobusTestServer` in Rust `#[tokio::test]` integration tests without managing ports, configs, or cleanup scripts:
+
+```rust
+use zerobus_frontends::ZerobusTestServer;
+
+let srv = ZerobusTestServer::start().await?;
+// Use srv.grpc_endpoint(), srv.http_url(), srv.client_id(), srv.client_secret()
+let inspected = srv.inspect("main.telemetry.events", 10).await?;
+srv.shutdown().await;
 ```
 
 ## Official Databricks SDK Configuration
@@ -105,15 +137,15 @@ See [COMPATIBILITY.md](COMPATIBILITY.md) for the full conformance breakdown agai
 
 | Surface | Mode | Default Bind | Compatibility & Scope |
 |---|---|---|---|
-| **Zerobus gRPC** | Core | `127.0.0.1:50051` | Official `zerobus_service.proto` (`v3.3.0`, `proto2`): `EphemeralStream` (JSON & Protobuf) and unary `InsertRecords`, durable offset acks, typed `SchemaValidationCause`. |
+| **Zerobus gRPC** | Core | `127.0.0.1:50051` | Official `zerobus_service.proto` (`v3.3.0`, `proto2`): `EphemeralStream` & durable `PersistentStream` (JSON, Protobuf, & Avro), `RetireStream`, `CloseStreamSignal`, unary `InsertRecords`, typed `SchemaValidationCause`. |
 | **OAuth 2.0 `/oidc/v1/token`** | Core | `127.0.0.1:8080` | `client_credentials` + `authorization_details` scoping; matches live Databricks `error_id`, `request_id`, and cross-table scope denials. |
-| **REST & UC Metadata** | Core | `127.0.0.1:8080` | `GET /api/2.1/unity-catalog/tables/{full_name}` (with `workspace_access` entitlement simulation) and `POST /zerobus/v1/tables/{full_name}/insert`. |
+| **REST & UC Metadata** | Core + Ext | `127.0.0.1:8080` | `GET/POST/DELETE /api/2.1/unity-catalog/tables`, `POST /zerobus/v1/tables/{full_name}/insert`, and live `GET/POST /api/2.1/zerobus/fault`. |
 | **Arrow Flight** | Core | `127.0.0.1:50051` | `DoPut` batches with `offset_id` `PutResult` metadata; `GetSchema` returns exact Databricks `UNIMPLEMENTED` (`Error Code: 4052, Error State: 0.`). |
 | **OTLP Traces** | Core + Extension | `127.0.0.1:4317` / `:8080` | Matches Databricks `/v1/traces` `application/x-protobuf` 403 denials on scoped tokens; additionally commits OTLP spans locally to Delta (`otlp_traces = true`). |
 | **Kafka Producer** | **Local extension** | `127.0.0.1:9092` | *No Databricks counterpart.* Write-only Kafka wire protocol (`SASL/OAUTHBEARER` & `SASL/PLAIN`, `RecordBatch v2` + legacy `MessageSet v0/v1`, tested with `rdkafka`). |
 | **MQTT v5.0** | **Local extension** | `127.0.0.1:1883` | *No Databricks counterpart.* `CONNECT`/`CONNACK` + QoS 0/1 `PUBLISH`/`PUBACK` routing `catalog/schema/table` to Delta (tested with `rumqttc` v5). |
 | **Web Console & Observability** | **Local extension** | `127.0.0.1:8080` | Embedded UI at `/` and `/ui`, `/healthz`, `/readyz`, Prometheus `/metrics`. |
-| **CLI Utilities (`codegen`, `tls`, `fault`, `vcr-*`)** | **Local extension** | CLI | Offline `.proto`/`.rs`/`.descriptor.pb` generation, self-signed TLS/mTLS bundles, chaos fault injection, and VCR conformance testing. |
+| **CLI Utilities (`init`, `table`, `compact`, `vacuum`, `codegen`, `tls`, `vcr-*`)** | **Local extension** | CLI | Zero-config `serve`, `init` scaffolding, live UC table DDL, atomic Delta compaction & vacuum, offline `.proto`/`.rs`/`.descriptor.pb` generation, TLS/mTLS, and VCR conformance testing. |
 
 ## Performance Benchmark
 
@@ -135,10 +167,11 @@ docker compose up --build -d
 
 12-factor environment overrides supported by `zerobusd`: `ZEROBUS_BIND_GRPC`, `ZEROBUS_BIND_HTTP`, `ZEROBUS_BIND_OTLP`, `ZEROBUS_BIND_KAFKA`, `ZEROBUS_BIND_MQTT`, `ZEROBUS_STORAGE_ROOT`, `ZEROBUS_S3_ENDPOINT`, `ZEROBUS_S3_REGION`, `ZEROBUS_S3_ACCESS_KEY_ID`, `ZEROBUS_S3_SECRET_ACCESS_KEY`, `ZEROBUS_S3_ALLOW_HTTP`, `ZEROBUS_JWT_SECRET`, `ZEROBUS_AUTH_ISSUER`, `ZEROBUS_REQUIRE_AUTH`.
 
-## Known Limitations
+## Known Limitations & Roadmap
 
-- **`PersistentStream` / `RetireStream`:** Not implemented in `0.1.0` (returns `UNIMPLEMENTED`); use `EphemeralStream` or unary `InsertRecords`.
-- **`AVRO` RecordType:** Rejected as `INVALID_ARGUMENT`; Protobuf and JSON are supported.
+See [ROADMAP.md](ROADMAP.md) for upcoming `v0.3.0` and `v1.0.0` milestones. Current `v0.2.0` boundaries:
+
+- **Scalar Column Types Only:** Supports `STRING`, `INT`, `BIGINT`, `FLOAT`, `DOUBLE`, `BOOLEAN`, `TIMESTAMP`, `DATE`, `BINARY`, and `JSON`; complex nested types (`ARRAY`, `MAP`, `STRUCT`, `DECIMAL`) are scheduled for `v0.3.0`.
 - **Arrow Flight `GetSchema`:** Intentionally returns `UNIMPLEMENTED` (`Error Code: 4052, Error State: 0.`) to match live Databricks behavior; use `/api/2.1/unity-catalog/tables/{full_name}` for schema discovery.
 - **Sync vs. Async REST 200:** `POST /zerobus/v1/tables/{full_name}/insert` returns `200 {}` after committing via `delta-rs`, whereas live Databricks may queue asynchronously after returning `200`.
 - **Single-node daemon:** Designed for local developer workflows and CI pipelines, not multi-node HA clustering or cloud Unity Catalog lineage/governance services.

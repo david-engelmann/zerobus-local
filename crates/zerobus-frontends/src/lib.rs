@@ -10,6 +10,7 @@ pub mod mqtt;
 pub mod otlp;
 pub mod pipeline;
 pub mod server;
+pub mod testkit;
 
 pub use fault::{FaultController, FaultMode, FaultParseError};
 pub use metrics::MetricsRegistry;
@@ -18,3 +19,4 @@ pub use server::{
     load_configured_tables, start_zerobus_server, start_zerobus_server_with_vcr, BoundAddresses,
     RunningZerobusServer,
 };
+pub use testkit::{ZerobusTestServer, ZerobusTestServerBuilder};

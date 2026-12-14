@@ -132,7 +132,7 @@
     <div class="brand">
       <span class="brand-badge">zerobusd</span>
       <span>Zerobus Local Ingest Console</span>
-      <span id="version-pill" class="pill">v0.1.0</span>
+      <span id="version-pill" class="pill">v—</span>
     </div>
     <div class="nav-links">
       <span id="health-pill" class="pill ok">READY</span>
@@ -187,6 +187,28 @@
           <div id="table-list" class="table-list">
             <div class="muted">Sign in to load Unity Catalog tables.</div>
           </div>
+          <label for="create-table-sql" style="margin-top:14px;">Create Delta Table (SQL DDL)</label>
+          <textarea id="create-table-sql" style="min-height:84px;">CREATE TABLE main.telemetry.ui_dynamic (event_id STRING NOT NULL, latency_ms BIGINT NOT NULL) USING DELTA;</textarea>
+          <div class="btn-row">
+            <button id="btn-create-table" type="button">Create Table</button>
+          </div>
+          <div id="create-table-status" class="muted" style="margin-top:8px;"></div>
+        </div>
+
+        <div class="card">
+          <h2>Live Fault Injection</h2>
+          <label for="fault-select">Fault Mode</label>
+          <select id="fault-select">
+            <option value="none">none (healthy)</option>
+            <option value="schema-reject">schema-reject</option>
+            <option value="drop-stream">drop-stream</option>
+            <option value="delay-ack:250ms">delay-ack:250ms</option>
+            <option value="close-stream:5000ms">close-stream:5000ms</option>
+          </select>
+          <div class="btn-row">
+            <button id="btn-apply-fault" type="button">Apply Fault Mode</button>
+          </div>
+          <div id="fault-status" class="muted" style="margin-top:8px;"></div>
         </div>
 
         <div class="card">
@@ -196,6 +218,7 @@
           </h2>
           <div class="btn-row" style="margin-top:0;">
             <button id="tab-sdk" class="tab-active" type="button">Rust SDK (v3.3)</button>
+            <button id="tab-python" type="button">Python SDK</button>
             <button id="tab-curl" type="button">curl REST v1</button>
           </div>
           <pre id="quickstart-snippet" class="snippet"></pre>
@@ -304,6 +327,18 @@ let mut stream = sdk.stream_builder()
     .json()
     .build()
     .await?;`;
+      } else if (snippetMode === "python") {
+        el.textContent =
+`from zerobus.sdk.shared import RecordType, StreamConfigurationOptions, TableProperties
+from zerobus.sdk.sync import ZerobusSdk
+
+sdk = ZerobusSdk(host="${grpcAddr}", unity_catalog_url="${httpAddr}")
+stream = sdk.create_stream(
+    client_id="sp-agent-ingest",
+    client_secret="local-dev-secret",
+    table_properties=TableProperties("${tbl}"),
+    options=StreamConfigurationOptions(record_type=RecordType.JSON),
+)`;
       } else {
         el.textContent =
 `curl -sf ${httpAddr}/zerobus/v1/tables/${tbl}/insert \\
@@ -339,18 +374,17 @@ let mut stream = sdk.stream_builder()
     };
     document.getElementById("ingest-table").oninput = renderQuickstartSnippet;
 
-    document.getElementById("tab-sdk").onclick = () => {
-      snippetMode = "sdk";
-      document.getElementById("tab-sdk").classList.add("tab-active");
-      document.getElementById("tab-curl").classList.remove("tab-active");
+    function setSnippetTab(mode) {
+      snippetMode = mode;
+      document.getElementById("tab-sdk").classList.toggle("tab-active", mode === "sdk");
+      document.getElementById("tab-python").classList.toggle("tab-active", mode === "python");
+      document.getElementById("tab-curl").classList.toggle("tab-active", mode === "curl");
       renderQuickstartSnippet();
-    };
-    document.getElementById("tab-curl").onclick = () => {
-      snippetMode = "curl";
-      document.getElementById("tab-curl").classList.add("tab-active");
-      document.getElementById("tab-sdk").classList.remove("tab-active");
-      renderQuickstartSnippet();
-    };
+    }
+
+    document.getElementById("tab-sdk").onclick = () => setSnippetTab("sdk");
+    document.getElementById("tab-python").onclick = () => setSnippetTab("python");
+    document.getElementById("tab-curl").onclick = () => setSnippetTab("curl");
     document.getElementById("btn-copy-snippet").onclick = async () => {
       const btn = document.getElementById("btn-copy-snippet");
       const text = document.getElementById("quickstart-snippet").textContent;
@@ -381,8 +415,13 @@ let mut stream = sdk.stream_builder()
         document.getElementById("m-auth").textContent = (m.auth_failures_total ?? 0) + (m.rbac_denials_total ?? 0);
         document.getElementById("m-streams").textContent = m.active_grpc_streams ?? 0;
         const fp = document.getElementById("fault-pill");
-        fp.textContent = "Fault: " + (data.fault_mode || "None");
-        fp.className = "pill " + (data.fault_mode && data.fault_mode !== "None" ? "warn" : "");
+        const modeStr = data.fault_mode || "none";
+        fp.textContent = "Fault: " + modeStr;
+        fp.className = "pill " + (modeStr && modeStr !== "none" ? "warn" : "");
+        const fs = document.getElementById("fault-select");
+        if (fs && Array.from(fs.options).some(o => o.value === modeStr)) {
+          fs.value = modeStr;
+        }
         if (data.endpoints) {
           boundEndpoints.grpc = data.endpoints.grpc;
           boundEndpoints.http = data.endpoints.http;
@@ -562,6 +601,63 @@ let mut stream = sdk.stream_builder()
     };
 
     document.getElementById("btn-refresh-preview").onclick = loadTablePreview;
+
+    document.getElementById("btn-create-table").onclick = async () => {
+      const statusEl = document.getElementById("create-table-status");
+      if (!jwtToken) {
+        statusEl.textContent = "Sign in first to create a table.";
+        return;
+      }
+      const sql = document.getElementById("create-table-sql").value.trim();
+      const res = await fetch("/api/2.1/unity-catalog/tables", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + jwtToken
+        },
+        body: JSON.stringify({ sql })
+      });
+      const text = await res.text();
+      if (res.ok) {
+        try {
+          const info = JSON.parse(text);
+          selectedTable = info.full_name || selectedTable;
+          document.getElementById("ingest-table").value = selectedTable;
+          statusEl.textContent = "Created " + selectedTable;
+        } catch (_) {
+          statusEl.textContent = "Table created.";
+        }
+        renderQuickstartSnippet();
+        await loadTables();
+        await refreshStatus();
+      } else {
+        statusEl.textContent = "Create failed (" + res.status + "): " + text;
+      }
+    };
+
+    document.getElementById("btn-apply-fault").onclick = async () => {
+      const statusEl = document.getElementById("fault-status");
+      if (!jwtToken) {
+        statusEl.textContent = "Sign in first to update fault mode.";
+        return;
+      }
+      const fault = document.getElementById("fault-select").value;
+      const res = await fetch("/api/2.1/zerobus/fault", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + jwtToken
+        },
+        body: JSON.stringify({ fault })
+      });
+      const text = await res.text();
+      if (res.ok) {
+        statusEl.textContent = "Active fault: " + fault;
+        await refreshStatus();
+      } else {
+        statusEl.textContent = "Fault update failed (" + res.status + "): " + text;
+      }
+    };
 
     document.getElementById("btn-ingest").onclick = async () => {
       const outEl = document.getElementById("ingest-result");

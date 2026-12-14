@@ -24,9 +24,10 @@ use zerobus_auth::{AuthError, OAuthTokenRequest, TlsMaterial};
 use zerobus_proto::pb::opentelemetry::proto::collector::trace::v1::{
     ExportTraceServiceRequest, ExportTraceServiceResponse,
 };
-use zerobus_proto::{SchemaValidationCause, TableIdentifier};
+use zerobus_proto::{SchemaValidationCause, TableIdentifier, TableSchema};
 use zerobus_vcr::{VcrInteraction, VcrRequest, VcrResponse};
 
+use crate::fault::FaultMode;
 use crate::grpc::parse_records_json_or_ndjson;
 use crate::otlp::{otlp_http_json_to_trace_rows, otlp_proto_to_trace_rows};
 use crate::pipeline::{IngestPipeline, PipelineError};
@@ -52,11 +53,15 @@ pub fn build_http_router(pipeline: Arc<IngestPipeline>) -> Router {
         .route("/readyz", get(readyz))
         .route("/metrics", get(prometheus_metrics))
         .route("/api/2.1/zerobus/status", get(daemon_status))
+        .route("/api/2.1/zerobus/fault", get(get_fault).post(set_fault))
         .route("/oidc/v1/token", post(oidc_token))
-        .route("/api/2.1/unity-catalog/tables", get(list_uc_tables))
+        .route(
+            "/api/2.1/unity-catalog/tables",
+            get(list_uc_tables).post(create_uc_table),
+        )
         .route(
             "/api/2.1/unity-catalog/tables/{full_name}",
-            get(get_uc_table),
+            get(get_uc_table).delete(delete_uc_table),
         )
         .route(
             "/api/2.1/unity-catalog/tables/{full_name}/preview",
@@ -188,11 +193,43 @@ async fn daemon_status(State(pipeline): State<Arc<IngestPipeline>>) -> Json<Valu
         "version": env!("CARGO_PKG_VERSION"),
         "status": "ready",
         "require_auth": pipeline.auth.require_auth(),
-        "fault_mode": format!("{:?}", pipeline.fault.get()),
+        "fault_mode": pipeline.fault.get().as_str(),
         "table_count": table_count,
         "endpoints": endpoints,
         "metrics": pipeline.metrics.snapshot_json(),
     }))
+}
+
+#[derive(Debug, Deserialize)]
+struct SetFaultRequest {
+    fault: String,
+}
+
+async fn get_fault(State(pipeline): State<Arc<IngestPipeline>>) -> Response {
+    Json(json!({
+        "fault": pipeline.fault.get().as_str(),
+    }))
+    .into_response()
+}
+
+async fn set_fault(
+    State(pipeline): State<Arc<IngestPipeline>>,
+    headers: HeaderMap,
+    Json(req): Json<SetFaultRequest>,
+) -> Response {
+    let bearer = extract_bearer(&headers);
+    if pipeline.auth.require_auth() {
+        if let Err(err) = pipeline.auth.authenticate_bearer(bearer) {
+            return pipeline_error_response(PipelineError::Auth(err));
+        }
+    }
+    match FaultMode::parse(&req.fault) {
+        Ok(mode) => {
+            pipeline.fault.set(mode);
+            (StatusCode::OK, Json(json!({ "fault": mode.as_str() }))).into_response()
+        }
+        Err(err) => pipeline_error_response(PipelineError::BadRequest(err.to_string())),
+    }
 }
 
 async fn oidc_token(
@@ -288,6 +325,73 @@ async fn list_uc_tables(
     let bearer = extract_bearer(&headers);
     match pipeline.list_uc_tables(bearer).await {
         Ok(tables) => (StatusCode::OK, Json(tables)).into_response(),
+        Err(err) => pipeline_error_response(err),
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct CreateUcTableRequest {
+    #[serde(default)]
+    sql: Option<String>,
+    #[serde(default)]
+    full_name: Option<String>,
+    #[serde(default)]
+    columns: Option<Vec<Value>>,
+}
+
+async fn create_uc_table(
+    State(pipeline): State<Arc<IngestPipeline>>,
+    headers: HeaderMap,
+    Json(req): Json<CreateUcTableRequest>,
+) -> Response {
+    let bearer = extract_bearer(&headers);
+    let schema_res = if let Some(ref sql) = req.sql {
+        let id = req
+            .full_name
+            .as_deref()
+            .map(TableIdentifier::parse)
+            .transpose();
+        match id {
+            Ok(opt_id) => TableSchema::from_sql_ddl(sql, opt_id.as_ref()),
+            Err(e) => Err(e),
+        }
+    } else if let (Some(full_name), Some(columns)) = (&req.full_name, &req.columns) {
+        let id = TableIdentifier::parse(full_name);
+        match id {
+            Ok(parsed_id) => {
+                TableSchema::from_json_schema(&json!({ "columns": columns }), Some(&parsed_id))
+            }
+            Err(e) => Err(e),
+        }
+    } else {
+        return pipeline_error_response(PipelineError::BadRequest(
+            "expected 'sql' DDL or ('full_name' + 'columns') in create table body".into(),
+        ));
+    };
+
+    let schema = match schema_res {
+        Ok(s) => s,
+        Err(e) => return pipeline_error_response(PipelineError::from(e)),
+    };
+
+    match pipeline.create_uc_table(bearer, schema).await {
+        Ok(info) => (StatusCode::OK, Json(info)).into_response(),
+        Err(err) => pipeline_error_response(err),
+    }
+}
+
+async fn delete_uc_table(
+    State(pipeline): State<Arc<IngestPipeline>>,
+    AxumPath(full_name): AxumPath<String>,
+    headers: HeaderMap,
+) -> Response {
+    let bearer = extract_bearer(&headers);
+    let table = match TableIdentifier::parse(&full_name) {
+        Ok(t) => t,
+        Err(e) => return pipeline_error_response(PipelineError::from(e)),
+    };
+    match pipeline.drop_uc_table(bearer, &table).await {
+        Ok(()) => (StatusCode::OK, Json(json!({ "deleted": full_name }))).into_response(),
         Err(err) => pipeline_error_response(err),
     }
 }

@@ -61,7 +61,7 @@ pub fn has_ingest_access(
         (Privilege::Select, format!("SELECT:{}", table.full_name())),
     ];
     for (privilege, grant) in required {
-        if !policy.grants.iter().any(|g| g == &grant) {
+        if !policy.grants.iter().any(|g| grant_matches(g, &grant)) {
             return Err(AuthError::PermissionDenied {
                 privilege,
                 resource: grant,
@@ -85,7 +85,7 @@ pub fn has_read_access(policy: &PrincipalPolicy, table: &TableIdentifier) -> Res
         (Privilege::Select, format!("SELECT:{}", table.full_name())),
     ];
     for (privilege, grant) in required {
-        if !policy.grants.iter().any(|g| g == &grant) {
+        if !policy.grants.iter().any(|g| grant_matches(g, &grant)) {
             return Err(AuthError::PermissionDenied {
                 privilege,
                 resource: grant,
@@ -297,7 +297,7 @@ fn validate_authorization_details(policy: &PrincipalPolicy, raw: &str) -> Result
         for priv_name in &entry.privileges {
             let norm = priv_name.trim().to_ascii_uppercase().replace(' ', "_");
             let grant = format!("{norm}:{}", entry.object_full_path);
-            if !policy.grants.iter().any(|g| g == &grant) {
+            if !policy.grants.iter().any(|g| grant_matches(g, &grant)) {
                 return Err(AuthError::InvalidAuthorizationDetails(format!(
                     "principal '{}' lacks requested grant '{grant}'",
                     policy.client_id
@@ -325,4 +325,29 @@ fn validate_token_claims_for_table(
         return Err(AuthError::TokenScopeMissingPrivilege { table: target_full });
     }
     Ok(())
+}
+
+fn grant_matches(held: &str, required: &str) -> bool {
+    if held == required {
+        return true;
+    }
+    let Some((held_priv, held_res)) = held.split_once(':') else {
+        return false;
+    };
+    let Some((req_priv, req_res)) = required.split_once(':') else {
+        return false;
+    };
+    if held_priv != req_priv {
+        return false;
+    }
+    if held_res == "*" {
+        return true;
+    }
+    if let Some(prefix) = held_res.strip_suffix(".*") {
+        return req_res == prefix
+            || req_res
+                .strip_prefix(prefix)
+                .is_some_and(|rest| rest.starts_with('.'));
+    }
+    false
 }

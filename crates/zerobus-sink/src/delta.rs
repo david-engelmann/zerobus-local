@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arrow::array::{
     Array, BinaryArray, BooleanArray, Date32Array, Float32Array, Float64Array, Int32Array,
@@ -10,13 +10,15 @@ use arrow::datatypes::DataType as ArrowDataType;
 use async_trait::async_trait;
 use base64::Engine;
 use chrono::DateTime;
-use deltalake::kernel::{DataType as KernelDataType, PrimitiveType, StructField};
+use deltalake::kernel::transaction::{CommitBuilder, TableReference};
+use deltalake::kernel::{Action, DataType as KernelDataType, PrimitiveType, Remove, StructField};
 use deltalake::operations::create::CreateBuilder;
-use deltalake::protocol::SaveMode;
+use deltalake::protocol::{DeltaOperation, SaveMode};
 use deltalake::writer::{DeltaWriter, RecordBatchWriter};
 use deltalake::DeltaTable;
 use object_store::ObjectStoreExt;
 use parquet::arrow::arrow_reader::ParquetRecordBatchReaderBuilder;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio::sync::{mpsc, oneshot, RwLock};
 use tokio::task::JoinHandle;
@@ -27,7 +29,8 @@ use zerobus_proto::{ColumnType, TableIdentifier, TableSchema};
 
 use crate::traits::{CommitAck, TableInspection, TableSink};
 use crate::validator::{
-    decode_proto_record, validate_and_convert_json_batch, validate_arrow_batch,
+    decode_avro_record, decode_proto_record, validate_and_convert_json_batch, validate_arrow_batch,
+    validate_avro_schema,
 };
 use crate::SinkError;
 
@@ -322,6 +325,64 @@ impl TableSink for DeltaTableSink {
             });
         }
         self.enqueue_batch(table, batch).await
+    }
+
+    async fn ingest_avro(
+        &self,
+        table: &TableIdentifier,
+        avro_schema_json: &str,
+        records: &[Vec<u8>],
+    ) -> Result<CommitAck, SinkError> {
+        let schema = self.get_table_schema(table).await?;
+        let parsed_avro = validate_avro_schema(&schema, avro_schema_json)?;
+        let mut json_rows = Vec::with_capacity(records.len());
+        for rec in records {
+            json_rows.push(decode_avro_record(&schema, &parsed_avro, rec)?);
+        }
+        let batch = validate_and_convert_json_batch(&schema, &json_rows)?;
+        if batch.num_rows() == 0 {
+            return Ok(CommitAck {
+                table: table.clone(),
+                rows_committed: 0,
+                durable_offset: 0,
+                delta_version: 0,
+            });
+        }
+        self.enqueue_batch(table, batch).await
+    }
+
+    async fn drop_table(&self, table: &TableIdentifier) -> Result<(), SinkError> {
+        let key = table.full_name();
+        let entry = {
+            let mut guard = self.tables.write().await;
+            guard
+                .remove(&key)
+                .ok_or_else(|| SinkError::TableNotFound(key.clone()))?
+        };
+        let (done_tx, done_rx) = oneshot::channel();
+        if entry
+            .tx
+            .send(WorkerCommand::Shutdown { done_tx })
+            .await
+            .is_ok()
+        {
+            let _ = done_rx.await;
+        }
+        let _ = entry.handle.await;
+
+        if entry.uri.scheme() == "file" {
+            if let Ok(path) = entry.uri.to_file_path() {
+                if path.exists() {
+                    std::fs::remove_dir_all(&path).map_err(|e| {
+                        SinkError::Storage(format!(
+                            "failed removing table dir {}: {e}",
+                            path.display()
+                        ))
+                    })?;
+                }
+            }
+        }
+        Ok(())
     }
 
     async fn read_rows(
@@ -773,4 +834,180 @@ pub fn local_delta_exists(root: &Path, table: &TableIdentifier) -> bool {
         .join(&table.table)
         .join("_delta_log")
         .exists()
+}
+
+/// Summary of an atomic Parquet bin-packing compaction (`OPTIMIZE`) on a Delta table.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompactionReport {
+    pub table: String,
+    pub version_before: i64,
+    pub version_after: i64,
+    pub files_before: usize,
+    pub files_after: usize,
+    pub rows_compacted: usize,
+}
+
+/// Atomically compact active small Parquet files of a Delta table into a single Parquet file.
+pub async fn compact_delta_table(
+    table_id: &TableIdentifier,
+    uri: &Url,
+    storage_options: &HashMap<String, String>,
+) -> Result<CompactionReport, SinkError> {
+    let table = deltalake::open_table_with_storage_options(uri.clone(), storage_options.clone())
+        .await
+        .map_err(|e| SinkError::Storage(format!("open_table failed: {e}")))?;
+
+    let version_before = table
+        .version()
+        .map(|v| i64::try_from(v).unwrap_or(i64::MAX))
+        .unwrap_or(0);
+    let snapshot = table
+        .snapshot()
+        .map_err(|e| SinkError::Storage(format!("snapshot failed: {e}")))?;
+
+    let active_files: Vec<(String, deltalake::Path, i64)> = snapshot
+        .log_data()
+        .into_iter()
+        .map(|view| {
+            (
+                view.path().to_string(),
+                view.object_store_path(),
+                view.size(),
+            )
+        })
+        .collect();
+    let files_before = active_files.len();
+    if files_before <= 1 {
+        return Ok(CompactionReport {
+            table: table_id.full_name(),
+            version_before,
+            version_after: version_before,
+            files_before,
+            files_after: files_before,
+            rows_compacted: 0,
+        });
+    }
+
+    let store = table.object_store();
+    let mut batches = Vec::new();
+    let mut rows_compacted = 0usize;
+    for (_, path, _) in &active_files {
+        let get_res = store
+            .get(path)
+            .await
+            .map_err(|e| SinkError::Storage(format!("object_store get {path}: {e}")))?;
+        let bytes = get_res
+            .bytes()
+            .await
+            .map_err(|e| SinkError::Storage(format!("object_store bytes {path}: {e}")))?;
+        let builder = ParquetRecordBatchReaderBuilder::try_new(bytes)
+            .map_err(|e| SinkError::Storage(format!("parquet reader init: {e}")))?;
+        let reader = builder
+            .build()
+            .map_err(|e| SinkError::Storage(format!("parquet reader build: {e}")))?;
+        for batch_res in reader {
+            let batch =
+                batch_res.map_err(|e| SinkError::Storage(format!("parquet batch read: {e}")))?;
+            if batch.num_rows() > 0 {
+                rows_compacted += batch.num_rows();
+                batches.push(batch);
+            }
+        }
+    }
+
+    let mut writer = RecordBatchWriter::for_table(&table)
+        .map_err(|e| SinkError::Storage(format!("compaction writer init failed: {e}")))?;
+    for batch in batches {
+        writer
+            .write(batch)
+            .await
+            .map_err(|e| SinkError::Storage(format!("compaction write failed: {e}")))?;
+    }
+    let added = writer
+        .flush()
+        .await
+        .map_err(|e| SinkError::Storage(format!("compaction flush failed: {e}")))?;
+
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0);
+    let mut actions: Vec<Action> = Vec::with_capacity(added.len() + active_files.len());
+    let files_after = added.len();
+    for mut add in added {
+        add.data_change = false;
+        actions.push(Action::Add(add));
+    }
+    for (raw_path, _, size) in active_files {
+        actions.push(Action::Remove(Remove {
+            path: raw_path,
+            data_change: false,
+            deletion_timestamp: Some(now_ms),
+            extended_file_metadata: Some(true),
+            partition_values: Some(HashMap::new()),
+            size: Some(size),
+            ..Default::default()
+        }));
+    }
+
+    let finalized = CommitBuilder::default()
+        .with_actions(actions)
+        .build(
+            Some(snapshot.snapshot() as &dyn TableReference),
+            table.log_store(),
+            DeltaOperation::Optimize {
+                target_size: 128 * 1024 * 1024,
+                predicate: None,
+            },
+        )
+        .await
+        .map_err(|e| SinkError::Storage(format!("compaction commit failed: {e}")))?;
+
+    let version_after = i64::try_from(finalized.version()).unwrap_or(i64::MAX);
+    Ok(CompactionReport {
+        table: table_id.full_name(),
+        version_before,
+        version_after,
+        files_before,
+        files_after,
+        rows_compacted,
+    })
+}
+
+/// Summary of a Delta `VACUUM` operation removing unreferenced stale Parquet files.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VacuumReport {
+    pub table: String,
+    pub dry_run: bool,
+    pub retention_hours: u64,
+    pub files_deleted: Vec<String>,
+}
+
+/// Remove unreferenced Parquet files older than `retention_hours` from a Delta table.
+pub async fn vacuum_delta_table(
+    table_id: &TableIdentifier,
+    uri: &Url,
+    storage_options: &HashMap<String, String>,
+    retention_hours: u64,
+    dry_run: bool,
+) -> Result<VacuumReport, SinkError> {
+    let table = deltalake::open_table_with_storage_options(uri.clone(), storage_options.clone())
+        .await
+        .map_err(|e| SinkError::Storage(format!("open_table failed: {e}")))?;
+
+    let retention = chrono::Duration::hours(i64::try_from(retention_hours).unwrap_or(i64::MAX));
+    let (_updated, metrics) = table
+        .vacuum()
+        .with_retention_period(retention)
+        .with_enforce_retention_duration(retention_hours >= 168)
+        .with_dry_run(dry_run)
+        .await
+        .map_err(|e| SinkError::Storage(format!("vacuum failed: {e}")))?;
+
+    Ok(VacuumReport {
+        table: table_id.full_name(),
+        dry_run: metrics.dry_run,
+        retention_hours,
+        files_deleted: metrics.files_deleted,
+    })
 }

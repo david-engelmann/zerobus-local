@@ -11,16 +11,21 @@ description = "MinIO-style local ingest daemon wire-compatible with Databricks Z
 keywords = ["databricks", "zerobus", "delta-lake", "ingest", "cli"]
 categories = ["command-line-utilities", "database"]
 
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/zerobusd-v{ version }-{ target }.tar.gz"
+bin-dir = "zerobusd"
+pkg-fmt = "tgz"
+
 [[bin]]
 name = "zerobusd"
 path = "src/main.rs"
 
 [dependencies]
-zerobus-proto = { version = "0.1.0", path = "../zerobus-proto" }
-zerobus-auth = { version = "0.1.0", path = "../zerobus-auth" }
-zerobus-sink = { version = "0.1.0", path = "../zerobus-sink" }
-zerobus-frontends = { version = "0.1.0", path = "../zerobus-frontends" }
-zerobus-vcr = { version = "0.1.0", path = "../zerobus-vcr" }
+zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.2.0", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.2.0", path = "../zerobus-sink" }
+zerobus-frontends = { version = "0.2.0", path = "../zerobus-frontends" }
+zerobus-vcr = { version = "0.2.0", path = "../zerobus-vcr" }
 arrow.workspace = true
 arrow-flight.workspace = true
 base64.workspace = true

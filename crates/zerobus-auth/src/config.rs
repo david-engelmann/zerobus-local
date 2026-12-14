@@ -16,6 +16,75 @@ pub struct ZerobusConfig {
 }
 
 impl ZerobusConfig {
+    /// Zero-config local developer defaults binding to `127.0.0.1` with demo principals and telemetry tables.
+    pub fn default_local_dev() -> Self {
+        Self {
+            server: ServerConfig {
+                bind_grpc: default_bind_grpc(),
+                bind_http: default_bind_http(),
+                bind_otlp: default_bind_otlp(),
+                bind_kafka: default_bind_kafka(),
+                bind_mqtt: default_bind_mqtt(),
+                tls: None,
+            },
+            storage: StorageConfig {
+                root: "./.zerobus-data".to_string(),
+                flush_interval_ms: 250,
+                max_batch_rows: default_max_batch_rows(),
+                s3_endpoint: None,
+                s3_region: None,
+                s3_access_key_id: None,
+                s3_secret_access_key: None,
+                s3_allow_http: false,
+            },
+            auth: AuthConfig {
+                issuer: "http://127.0.0.1:8080/oidc/v1/token".to_string(),
+                jwt_secret: "dev-only-local-signing-secret-change-me".to_string(),
+                require_auth: default_require_auth(),
+                token_ttl_secs: default_token_ttl_secs(),
+            },
+            principals: vec![
+                PrincipalPolicy {
+                    client_id: "sp-agent-ingest".to_string(),
+                    client_secret: "local-dev-secret".to_string(),
+                    grants: vec![
+                        "USE_CATALOG:main".to_string(),
+                        "USE_SCHEMA:main.telemetry".to_string(),
+                        "MODIFY:main.telemetry.*".to_string(),
+                        "SELECT:main.telemetry.*".to_string(),
+                    ],
+                    workspace_access: true,
+                },
+                PrincipalPolicy {
+                    client_id: "sp-readonly".to_string(),
+                    client_secret: "readonly-secret".to_string(),
+                    grants: vec![
+                        "USE_CATALOG:main".to_string(),
+                        "USE_SCHEMA:main.telemetry".to_string(),
+                        "SELECT:main.telemetry.*".to_string(),
+                    ],
+                    workspace_access: true,
+                },
+            ],
+            tables: vec![
+                TableConfig {
+                    full_name: "main.telemetry.events".to_string(),
+                    format: default_table_format(),
+                    schema_sql: None,
+                    schema_json: None,
+                    otlp_traces: false,
+                },
+                TableConfig {
+                    full_name: "main.telemetry.otel_traces".to_string(),
+                    format: default_table_format(),
+                    schema_sql: None,
+                    schema_json: None,
+                    otlp_traces: true,
+                },
+            ],
+        }
+    }
+
     pub fn from_toml_str(raw: &str) -> Result<Self, ConfigError> {
         toml::from_str(raw).map_err(|e| ConfigError::Parse(e.to_string()))
     }
