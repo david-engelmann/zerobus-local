@@ -1,5 +1,10 @@
 # zerobus-local (`zerobusd`)
 
+[![CI](https://github.com/david-engelmann/zerobus-local/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/zerobus-local/actions/workflows/ci.yml)
+[![Crates.io](https://img.shields.io/crates/v/zerobusd.svg)](https://crates.io/crates/zerobusd)
+[![Docs.rs](https://docs.rs/zerobusd/badge.svg)](https://docs.rs/zerobusd)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 `zerobus-local` (`zerobusd`) is a self-hostable local ingest daemon wire-compatible with **Databricks Zerobus Ingest** (`v3.3.0`) that lands real ACID Delta Lake tables via `delta-rs` on your laptop or in offline CI. It is built for data and platform engineers developing and testing official Databricks Zerobus producers locally—receiving the same acknowledgments, error codes, and OAuth/Unity Catalog RBAC rejections without cloud accounts or cloud spend.
 
 > Not affiliated with or endorsed by Databricks.
@@ -16,6 +21,9 @@
 ```bash
 # Prebuilt binary via cargo-binstall (Linux x86_64, macOS arm64/x86_64)
 cargo binstall zerobusd
+
+# Container image (Linux x86_64)
+docker pull ghcr.io/david-engelmann/zerobus-local:latest
 
 # Or build from crates.io / source
 cargo install zerobusd

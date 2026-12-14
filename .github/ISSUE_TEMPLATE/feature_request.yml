@@ -1,0 +1,22 @@
+name: Feature or Compatibility Request
+description: Request a new Databricks Zerobus feature, SDK parity item, or DX improvement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Problem & Desired Behavior
+      description: What capability or Databricks parity behavior would make your local/CI workflow smoother?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives / Workarounds Considered
+      description: How are you working around this today?
+  - type: textarea
+    id: references
+    attributes:
+      label: Protocol or SDK References
+      description: Links to official `databricks/zerobus-sdk` proto/SDK behavior if applicable.

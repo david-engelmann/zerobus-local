@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a bug, protocol incompatibility, or crash in zerobus-local / zerobusd.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue in `zerobus-local` (`zerobusd`). Never paste real tokens, secrets, or private Databricks hostnames.
+  - type: input
+    id: version
+    attributes:
+      label: zerobusd version
+      description: Output of `zerobusd --version` (or crate version from `Cargo.lock`).
+      placeholder: "zerobusd 0.2.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: frontend
+    attributes:
+      label: Protocol / Component
+      options:
+        - Zerobus gRPC (EphemeralStream / PersistentStream / InsertRecords)
+        - OAuth 2.0 / Unity Catalog REST
+        - Arrow Flight
+        - Apache Avro
+        - OTLP Traces
+        - Kafka / MQTT Local Extension
+        - Delta Lake Sink / CLI
+        - Web Console UI
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction Steps
+      description: Commands, SDK snippet (Rust/Python), and table DDL needed to reproduce.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Expected vs Actual Behavior
+      description: Include scrubbed error messages or status codes.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating System & Architecture
+      placeholder: "macOS arm64 / Ubuntu 24.04 x86_64"
