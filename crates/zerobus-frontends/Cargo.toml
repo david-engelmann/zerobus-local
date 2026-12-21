@@ -47,7 +47,7 @@ zstd.workspace = true
 apache-avro.workspace = true
 databricks-zerobus-ingest-sdk = { version = "3.3", features = ["testing"] }
 deltalake.workspace = true
-rdkafka = { version = "0.37", features = ["cmake-build"] }
+rdkafka = { version = "0.40", features = ["cmake-build"] }
 proptest.workspace = true
 reqwest.workspace = true
 rumqttc = { version = "0.25", default-features = false }
