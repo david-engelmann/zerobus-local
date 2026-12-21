@@ -164,14 +164,16 @@
 
 ---
 
-## 11. `v0.2.1` Launch Polish Update (`2026-12-21`)
+## 11. `v0.2.1` Launch Polish & Showcase Update (`2026-12-21`)
 
 - **Metadata & Docs Fixes:**
   - Updated `crates/zerobusd/Cargo.toml` `documentation` from `https://docs.rs/zerobusd` (which failed docs.rs because `zerobusd` is binary-only) to `https://docs.rs/zerobus-frontends`.
-  - Bumped workspace and internal path dependencies to `0.2.1` with zero manifest warnings (omitted redundant `package.homepage` where equal to `repository`).
+  - Set `homepage = "https://david-engelmann.github.io/zerobus-local/"` on GitHub and across all 6 workspace crates (`0.2.1`) with zero manifest warnings.
+- **Visual Assets & Interactive Demo Site:**
+  - Created high-resolution assets in `docs/images/` (`hero-banner.png`, `demo-walkthrough.gif`, live framed `console-hero.png`, `architecture.png`, `benchmarks.png`) and verified each visually with zero Databricks logos.
+  - Built and enabled GitHub Pages product landing page (`site/index.html`) + interactive browser Console sandbox (`site/demo.html`) via `.github/workflows/pages.yml` (`https://david-engelmann.github.io/zerobus-local/`).
+  - Completely redesigned `README.md` with hero banner, cohesive badges, animated walkthrough GIF, 2-line SDK diff, visual architecture/console/benchmarks, and collapsible details (absolute URLs for GitHub + `crates.io`).
 - **GHCR OCI Labels & Community Polish:**
   - Added `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`.
   - Added `.github/dependabot.yml` (weekly `cargo` + `github-actions`), `.github/ISSUE_TEMPLATE/config.yml` (security & Discussions links), and enabled GitHub Discussions.
   - Uploaded `1280x640` GitHub Social Preview banner (no Databricks logos).
-  - Updated `README.md` with quick links, cross-renderer ASCII architecture diagram, and Web Console v2 screenshot (`docs/images/console-v2.png` via absolute raw GitHub URL for both GitHub and `crates.io`).
-- **Verification Gate:** `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, `cargo test --workspace`, `zerobusd vcr-replay --fixtures tests/fixtures/live` (`6` cassettes / `16` interactions / `0` diffs), `actionlint`, and secret leak scan all passed.

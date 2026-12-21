@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Browser Demo — zerobus-local (zerobusd)</title>
+  <meta name="description" content="Try zerobusd directly in your browser: stream JSON/Avro rows, trigger schema mismatch 4044 and RBAC 403 denials, run DuckDB delta_scan queries, and inspect _delta_log commits." />
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #101829;
+      --panel-alt: #162138;
+      --border: #233354;
+      --code: #080d18;
+      --text: #eef2ff;
+      --muted: #8fa3c4;
+      --accent: #ff5a36;
+      --accent-soft: rgba(255, 90, 54, 0.16);
+      --teal: #2dd4bf;
+      --teal-soft: rgba(45, 212, 191, 0.14);
+      --ok: #4ade80;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.45; min-height: 100vh;
+    }
+    code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    /* Demo ribbon */
+    .sim-banner {
+      background: linear-gradient(90deg, rgba(255, 90, 54, 0.16), rgba(45, 212, 191, 0.14));
+      border-bottom: 1px solid rgba(255, 90, 54, 0.3);
+      padding: 8px 20px; font-size: 0.82rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .sim-banner strong { color: #ffedd5; }
+    .sim-banner a {
+      color: #5eead4; text-decoration: none; font-weight: 600;
+      border: 1px solid rgba(45, 212, 191, 0.35); padding: 3px 10px; border-radius: 6px;
+      background: rgba(15, 23, 42, 0.7);
+    }
+
+    /* Header */
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; }
+    .badge {
+      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.74rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(74, 222, 128, 0.35); }
+    .pill.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+    .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .head-link {
+      color: var(--muted); text-decoration: none; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px;
+    }
+    .head-link:hover { color: #fff; border-color: var(--muted); }
+
+    main { max-width: 1440px; margin: 0 auto; padding: 18px 22px 36px; display: grid; gap: 16px; }
+
+    /* KPIs */
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 11px; }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px;
+    }
+    .kpi-l { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-v { font-size: 1.72rem; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-v.ok { color: var(--ok); } .kpi-v.warn { color: var(--warn); } .kpi-v.err { color: var(--err); } .kpi-v.teal { color: var(--teal); }
+
+    /* Action Bar */
+    .action-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+    }
+    .action-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; margin-right: 4px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); border-radius: 7px;
+      padding: 7px 13px; font-size: 0.82rem; font-weight: 650;
+      background: var(--panel-alt); color: var(--text); transition: 0.14s ease;
+    }
+    button:hover { border-color: var(--muted); transform: translateY(-1px); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.teal { background: var(--teal-soft); border-color: rgba(45, 212, 191, 0.45); color: #99f6e4; }
+    button.warn { background: rgba(251, 191, 36, 0.12); border-color: rgba(251, 191, 36, 0.4); color: #fde68a; }
+    button.danger { background: rgba(248, 113, 113, 0.12); border-color: rgba(248, 113, 113, 0.4); color: #fecaca; }
+    button.active { border-color: var(--accent); background: var(--accent-soft); color: #fff; }
+
+    /* Workspace grid */
+    .grid { display: grid; grid-template-columns: 310px 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+    .card h2 { font-size: 0.96rem; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .table-list { display: grid; gap: 7px; }
+    .tbl-item {
+      padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel-alt); cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.82rem;
+    }
+    .tbl-item:hover { border-color: var(--muted); }
+    .tbl-item.active { border-color: var(--accent); background: var(--accent-soft); }
+    .tbl-item small { color: var(--muted); display: block; font-size: 0.72rem; margin-top: 2px; }
+    .fmt-tag {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.68rem; font-weight: 700;
+      padding: 2px 6px; border-radius: 4px; background: var(--code); border: 1px solid var(--border); color: var(--teal);
+    }
+
+    input, textarea, select {
+      width: 100%; background: var(--code); color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem;
+    }
+    textarea { min-height: 76px; resize: vertical; margin-top: 6px; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .schema-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .col-chip {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem;
+      background: var(--code); border: 1px solid var(--border); padding: 3px 8px; border-radius: 5px; color: #cbd5e1;
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--code); max-height: 360px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    th, td { text-align: left; padding: 8px 11px; border-bottom: 1px solid #18233b; white-space: nowrap; }
+    th { background: #121b30; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; position: sticky; top: 0; }
+    pre.out {
+      background: var(--code); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 0.78rem; line-height: 1.5; overflow-x: auto; max-height: 320px; overflow-y: auto;
+      color: #cbd5e1;
+    }
+    .wire-log {
+      background: var(--code); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px 12px; font-family: "SF Mono", Menlo, monospace; font-size: 0.76rem;
+      max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+    }
+    .log-line { display: flex; gap: 10px; align-items: baseline; }
+    .log-ts { color: #64748b; flex-shrink: 0; }
+    .log-ok { color: var(--ok); } .log-warn { color: var(--warn); } .log-err { color: var(--err); } .log-info { color: var(--teal); }
+
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .preset-row button { padding: 5px 10px; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <div class="sim-banner">
+    <div><strong>Interactive Browser Sandbox</strong> — Simulated local <code>zerobusd v0.2.1</code> control plane running client-side with zero setup.</div>
+    <a href="index.html">&larr; Product Page &middot; Install real binary: cargo binstall zerobusd</a>
+  </div>
+
+  <header>
+    <div class="brand">
+      <span class="badge">ZEROBUSD</span>
+      <span>Zerobus Local Ingest Console</span>
+      <span class="pill">v0.2.1 &middot; SANDBOX</span>
+    </div>
+    <div class="head-right">
+      <span class="pill ok" id="status-pill">&#9679; READY</span>
+      <span class="pill" id="fault-pill">Fault: none</span>
+      <a class="head-link" href="https://github.com/david-engelmann/zerobus-local">GitHub</a>
+      <a class="head-link" href="https://crates.io/crates/zerobusd">crates.io</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="kpi"><div class="kpi-l">Rows Committed</div><div class="kpi-v" id="k-rows">42</div></div>
+      <div class="kpi"><div class="kpi-l">Delta Commits</div><div class="kpi-v teal" id="k-commits">3</div></div>
+      <div class="kpi"><div class="kpi-l">Ingest Requests</div><div class="kpi-v" id="k-reqs">3</div></div>
+      <div class="kpi"><div class="kpi-l">Schema Rejections</div><div class="kpi-v warn" id="k-schema">0</div></div>
+      <div class="kpi"><div class="kpi-l">Auth / RBAC Denials</div><div class="kpi-v err" id="k-rbac">0</div></div>
+      <div class="kpi"><div class="kpi-l">Active gRPC Streams</div><div class="kpi-v ok" id="k-streams">2</div></div>
+    </section>
+
+    <div class="action-bar">
+      <span class="action-label">Simulate Wire Traffic:</span>
+      <button class="primary" id="btn-json">+ Stream 250 JSON Rows (gRPC)</button>
+      <button class="teal" id="btn-avro">+ Stream 100 Avro Rows</button>
+      <button class="warn" id="btn-schema-err">Trigger Schema Mismatch (4044)</button>
+      <button class="danger" id="btn-rbac-err">Test Cross-Table RBAC (403)</button>
+      <button id="btn-fault">Inject close-stream:200ms</button>
+      <button id="btn-compact">Compact Delta Table</button>
+    </div>
+
+    <div class="grid">
+      <!-- Left sidebar -->
+      <div style="display:grid; gap:16px;">
+        <div class="card">
+          <h2><span>Unity Catalog Tables</span><span class="pill" id="tbl-count">4</span></h2>
+          <div class="table-list" id="table-list"></div>
+        </div>
+
+        <div class="card">
+          <h2>Create Delta Table</h2>
+          <textarea id="create-sql">CREATE TABLE main.analytics.sessions (session_id STRING NOT NULL, user_tier STRING NOT NULL, duration_ms BIGINT NOT NULL) USING DELTA;</textarea>
+          <div style="margin-top:10px;">
+            <button class="primary" id="btn-create-tbl" style="width:100%;">Execute DDL (POST /api/2.1/unity-catalog/tables)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Live Wire &amp; ACK Stream</h2>
+          <div class="wire-log" id="wire-log"></div>
+        </div>
+      </div>
+
+      <!-- Right workspace -->
+      <div class="card">
+        <h2>
+          <span id="active-tbl-title" class="mono">main.telemetry.events</span>
+          <span class="pill teal" id="active-tbl-meta">Delta v3 &middot; 3 Parquet files</span>
+        </h2>
+        <div class="schema-row" id="schema-row"></div>
+
+        <div class="tabs">
+          <button class="tab-btn active" data-tab="rows">Delta Table Rows</button>
+          <button class="tab-btn" data-tab="sql">DuckDB SQL Preview</button>
+          <button class="tab-btn" data-tab="log">_delta_log History</button>
+          <button class="tab-btn" data-tab="sdk">SDK Snippets</button>
+        </div>
+
+        <div id="tab-rows">
+          <div class="table-wrap">
+            <table><thead id="rows-head"></thead><tbody id="rows-body"></tbody></table>
+          </div>
+        </div>
+
+        <div id="tab-sql" style="display:none;">
+          <div class="preset-row">
+            <button data-q="preview">SELECT * LIMIT 10</button>
+            <button data-q="count">COUNT(*) &amp; Delta Version</button>
+            <button data-q="group">Aggregate by First Categorical Column</button>
+          </div>
+          <textarea id="sql-input" style="min-height:66px;">SELECT * FROM delta_scan('.zerobus-data/main/telemetry/events') LIMIT 10;</textarea>
+          <div style="margin:8px 0 10px;"><button class="primary" id="btn-run-sql">Run Query (Simulated DuckDB)</button></div>
+          <div class="table-wrap"><table><thead id="sql-head"></thead><tbody id="sql-body"></tbody></table></div>
+        </div>
+
+        <div id="tab-log" style="display:none;">
+          <pre class="out" id="delta-log-out"></pre>
+        </div>
+
+        <div id="tab-sdk" style="display:none;">
+          <div class="preset-row">
+            <button class="snip-btn active" data-s="rust">Rust SDK</button>
+            <button class="snip-btn" data-s="python">Python SDK</button>
+            <button class="snip-btn" data-s="curl">REST / curl</button>
+            <button class="snip-btn" data-s="testkit">ZerobusTestServer</button>
+            <button id="btn-copy-snip" style="margin-left:auto;">Copy Snippet</button>
+          </div>
+          <pre class="out" id="sdk-out"></pre>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const state = {
+      rowsCommitted: 42,
+      commits: 3,
+      reqs: 3,
+      schemaRej: 0,
+      rbacDenials: 0,
+      streams: 2,
+      fault: "none",
+      selected: "main.telemetry.events",
+      tab: "rows",
+      snip: "rust",
+      tables: {
+        "main.telemetry.events": {
+          version: 3,
+          files: 3,
+          cols: ["event_id STRING NOT NULL", "agent_id STRING NOT NULL", "tool_name STRING", "latency_ms BIGINT NOT NULL", "verdict STRING NOT NULL", "event_time TIMESTAMP NOT NULL"],
+          rows: [
+            { event_id: "evt_1064", agent_id: "sql-planner", tool_name: "delta_scan", latency_ms: 9, verdict: "PASS", event_time: "2026-12-21T19:20:57Z" },
+            { event_id: "evt_1063", agent_id: "fraud-scorer", tool_name: "grpc_stream", latency_ms: 14, verdict: "PASS", event_time: "2026-12-21T19:20:55Z" },
+            { event_id: "evt_1062", agent_id: "embed-worker", tool_name: "avro_decode", latency_ms: 7, verdict: "PASS", event_time: "2026-12-21T19:20:52Z" },
+            { event_id: "evt_1061", agent_id: "order-router", tool_name: "policy_check", latency_ms: 11, verdict: "PASS", event_time: "2026-12-21T19:20:50Z" },
+            { event_id: "evt_1060", agent_id: "vector-sync", tool_name: "uc_lookup", latency_ms: 6, verdict: "PASS", event_time: "2026-12-21T19:20:48Z" },
+            { event_id: "evt_1059", agent_id: "rag-retriever", tool_name: "vector_search", latency_ms: 18, verdict: "ALLOW", event_time: "2026-12-21T19:20:45Z" }
+          ],
+          logs: [
+            { v: 3, op: "WRITE", added: 1, numRecords: 12, bytes: 1842, file: "part-00003-snappy.parquet" },
+            { v: 2, op: "WRITE", added: 1, numRecords: 8, bytes: 1490, file: "part-00002-snappy.parquet" },
+            { v: 1, op: "WRITE", added: 1, numRecords: 4, bytes: 1120, file: "part-00001-snappy.parquet" },
+            { v: 0, op: "CREATE TABLE", added: 0, numRecords: 0, bytes: 0, file: "protocol(minReader=1,minWriter=2)" }
+          ]
+        },
+        "main.commerce.orders": {
+          version: 2,
+          files: 2,
+          cols: ["order_id STRING NOT NULL", "customer_tier STRING NOT NULL", "amount_usd DOUBLE NOT NULL", "region STRING NOT NULL", "status STRING NOT NULL"],
+          rows: [
+            { order_id: "ord_8810", customer_tier: "enterprise", amount_usd: 1424.00, region: "us-west-2", status: "CAPTURED" },
+            { order_id: "ord_8809", customer_tier: "growth", amount_usd: 1286.50, region: "us-east-1", status: "CAPTURED" },
+            { order_id: "ord_8808", customer_tier: "starter", amount_usd: 1149.00, region: "eu-central-1", status: "FULFILLED" },
+            { order_id: "ord_8807", customer_tier: "enterprise", amount_usd: 1011.50, region: "us-west-2", status: "CAPTURED" }
+          ],
+          logs: [
+            { v: 2, op: "WRITE", added: 1, numRecords: 6, bytes: 1412, file: "part-00002-snappy.parquet" },
+            { v: 1, op: "WRITE", added: 1, numRecords: 4, bytes: 1084, file: "part-00001-snappy.parquet" }
+          ]
+        },
+        "main.telemetry.otel_traces": {
+          version: 1,
+          files: 1,
+          cols: ["trace_id STRING NOT NULL", "span_id STRING NOT NULL", "name STRING NOT NULL", "duration_ns BIGINT NOT NULL", "status_code STRING"],
+          rows: [
+            { trace_id: "4bf92f3577b34da6", span_id: "00f067aa0ba9", name: "zerobus.ingest", duration_ns: 4820000, status_code: "OK" },
+            { trace_id: "4bf92f3577b34da6", span_id: "b7ad6b716920", name: "delta.commit", duration_ns: 19340000, status_code: "OK" }
+          ],
+          logs: [
+            { v: 1, op: "WRITE", added: 1, numRecords: 2, bytes: 980, file: "part-00001-snappy.parquet" }
+          ]
+        },
+        "main.iot.sensor_readings": {
+          version: 1,
+          files: 1,
+          cols: ["device_id STRING NOT NULL", "facility STRING NOT NULL", "temp_c DOUBLE NOT NULL", "vibration_rms DOUBLE NOT NULL"],
+          rows: [
+            { device_id: "sns-308", facility: "fab-west-3", temp_c: 28.2, vibration_rms: 0.11 },
+            { device_id: "sns-307", facility: "dc-oregon-1", temp_c: 27.35, vibration_rms: 0.23 },
+            { device_id: "sns-306", facility: "bay-alpha", temp_c: 26.5, vibration_rms: 0.19 }
+          ],
+          logs: [
+            { v: 1, op: "WRITE", added: 1, numRecords: 8, bytes: 1124, file: "part-00001-snappy.parquet" }
+          ]
+        }
+      }
+    };
+
+    const wireEl = document.getElementById("wire-log");
+    function logWire(cls, msg) {
+      const ts = new Date().toISOString().slice(11, 23);
+      const row = document.createElement("div");
+      row.className = "log-line";
+      row.innerHTML = `<span class="log-ts">${ts}</span><span class="${cls}">${msg}</span>`;
+      wireEl.prepend(row);
+      while (wireEl.children.length > 24) wireEl.removeChild(wireEl.lastChild);
+    }
+
+    function renderKPIs() {
+      document.getElementById("k-rows").textContent = state.rowsCommitted.toLocaleString();
+      document.getElementById("k-commits").textContent = state.commits.toLocaleString();
+      document.getElementById("k-reqs").textContent = state.reqs.toLocaleString();
+      document.getElementById("k-schema").textContent = state.schemaRej;
+      document.getElementById("k-rbac").textContent = state.rbacDenials;
+      document.getElementById("k-streams").textContent = state.streams;
+      const fp = document.getElementById("fault-pill");
+      fp.textContent = `Fault: ${state.fault}`;
+      fp.className = state.fault === "none" ? "pill" : "pill warn";
+    }
+
+    function renderTableList() {
+      const list = document.getElementById("table-list");
+      list.innerHTML = "";
+      const names = Object.keys(state.tables);
+      document.getElementById("tbl-count").textContent = names.length;
+      names.forEach(name => {
+        const t = state.tables[name];
+        const div = document.createElement("div");
+        div.className = "tbl-item" + (name === state.selected ? " active" : "");
+        div.innerHTML = `<div><span class="mono">${name}</span><small>v${t.version} &middot; ${t.files} file(s)</small></div><span class="fmt-tag">DELTA</span>`;
+        div.addEventListener("click", () => {
+          state.selected = name;
+          renderAll();
+          updateSqlPreset("preview");
+        });
+        list.appendChild(div);
+      });
+    }
+
+    function renderTableView() {
+      const t = state.tables[state.selected];
+      document.getElementById("active-tbl-title").textContent = state.selected;
+      document.getElementById("active-tbl-meta").textContent = `Delta v${t.version} · ${t.files} Parquet file(s)`;
+      const sr = document.getElementById("schema-row");
+      sr.innerHTML = t.cols.map(c => `<span class="col-chip">${c}</span>`).join("");
+
+      const colNames = t.cols.map(c => c.split(" ")[0]);
+      document.getElementById("rows-head").innerHTML = `<tr>${colNames.map(c => `<th>${c}</th>`).join("")}</tr>`;
+      document.getElementById("rows-body").innerHTML = t.rows.length
+        ? t.rows.slice(0, 20).map(r => `<tr>${colNames.map(c => `<td class="mono">${r[c] ?? ""}</td>`).join("")}</tr>`).join("")
+        : `<tr><td colspan="${colNames.length}" style="color:#64748b; text-align:center; padding:24px;">Empty table — click Stream JSON Rows above.</td></tr>`;
+
+      document.getElementById("delta-log-out").textContent = t.logs.map(l =>
+        JSON.stringify({ version: l.v, commitInfo: { operation: l.op, numOutputRows: l.numRecords, addedFiles: l.added, sizeBytes: l.bytes, artifact: l.file } }, null, 2)
+      ).join("\n\n");
+
+      renderSnippet();
+    }
+
+    function renderSnippet() {
+      const tbl = state.selected;
+      const snips = {
+        rust: `use databricks_zerobus_ingest_sdk::{JsonValue, ZerobusSdk};\n\nlet sdk = ZerobusSdk::builder()\n    .endpoint("http://127.0.0.1:50051")\n    .unity_catalog_url("http://127.0.0.1:8080")\n    .no_tls()\n    .build()?;\n\nlet mut stream = sdk.stream_builder()\n    .table("${tbl}")\n    .oauth("sp-agent-ingest", "local-dev-secret")\n    .json()\n    .build().await?;\n\nstream.ingest_record_offset(JsonValue(record)).await?;\nstream.flush().await?;`,
+        python: `from zerobus.sdk.sync import ZerobusSdk\nfrom zerobus.sdk.shared import TableProperties\n\nsdk = ZerobusSdk(\n    server_endpoint="http://127.0.0.1:50051",\n    unity_catalog_url="http://127.0.0.1:8080",\n)\nstream = sdk.create_stream(\n    client_id="sp-agent-ingest",\n    client_secret="local-dev-secret",\n    table_properties=TableProperties("${tbl}"),\n)\nstream.ingest_record({...})\nstream.flush()`,
+        curl: `TOKEN=$(zerobusd token mint --client-id sp-agent-ingest --raw)\ncurl -sf http://127.0.0.1:8080/zerobus/v1/tables/${tbl}/insert \\\n  -H "Authorization: Bearer $TOKEN" \\\n  -H "Content-Type: application/json" \\\n  -d '{"event_id":"evt_live","agent_id":"cli","latency_ms":5}'`,
+        testkit: `use zerobus_frontends::ZerobusTestServer;\n\nlet srv = ZerobusTestServer::start().await?;\n// Point SDK at srv.grpc_endpoint() and srv.http_url()\nlet out = srv.inspect("${tbl}", 10).await?;\nassert!(!out.rows.is_empty());\nsrv.shutdown().await;`
+      };
+      document.getElementById("sdk-out").textContent = snips[state.snip];
+    }
+
+    function updateSqlPreset(kind) {
+      const path = state.selected.replace(/\./g, "/");
+      const t = state.tables[state.selected];
+      const cat = t.cols[1] ? t.cols[1].split(" ")[0] : t.cols[0].split(" ")[0];
+      const input = document.getElementById("sql-input");
+      if (kind === "preview") input.value = `SELECT * FROM delta_scan('.zerobus-data/${path}') LIMIT 10;`;
+      if (kind === "count") input.value = `SELECT count(*) AS total_rows, ${t.version} AS delta_version FROM delta_scan('.zerobus-data/${path}');`;
+      if (kind === "group") input.value = `SELECT ${cat}, count(*) AS n FROM delta_scan('.zerobus-data/${path}') GROUP BY 1 ORDER BY n DESC;`;
+      runSql(kind);
+    }
+
+    function runSql(mode) {
+      const t = state.tables[state.selected];
+      const q = document.getElementById("sql-input").value.toLowerCase();
+      const head = document.getElementById("sql-head");
+      const body = document.getElementById("sql-body");
+      if (mode === "count" || q.includes("count(*)") && !q.includes("group by")) {
+        head.innerHTML = "<tr><th>total_rows</th><th>delta_version</th><th>parquet_files</th></tr>";
+        body.innerHTML = `<tr><td class="mono">${t.rows.length} (preview)</td><td class="mono">${t.version}</td><td class="mono">${t.files}</td></tr>`;
+      } else if (mode === "group" || q.includes("group by")) {
+        const key = t.cols[1] ? t.cols[1].split(" ")[0] : t.cols[0].split(" ")[0];
+        const counts = {};
+        t.rows.forEach(r => { const k = String(r[key] ?? "null"); counts[k] = (counts[k] || 0) + 1; });
+        const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+        head.innerHTML = `<tr><th>${key}</th><th>n</th></tr>`;
+        body.innerHTML = sorted.map(([k, v]) => `<tr><td class="mono">${k}</td><td class="mono">${v}</td></tr>`).join("");
+      } else {
+        const cols = t.cols.map(c => c.split(" ")[0]);
+        head.innerHTML = `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
+        body.innerHTML = t.rows.slice(0, 10).map(r => `<tr>${cols.map(c => `<td class="mono">${r[c] ?? ""}</td>`).join("")}</tr>`).join("");
+      }
+    }
+
+    function makeSyntheticRow(tbl, seq) {
+      if (tbl === "main.telemetry.events") {
+        const agents = ["sql-planner", "fraud-scorer", "embed-worker", "order-router"];
+        const tools = ["delta_scan", "grpc_stream", "avro_decode", "policy_check"];
+        return { event_id: `evt_${1065 + seq}`, agent_id: agents[seq % 4], tool_name: tools[seq % 4], latency_ms: 4 + (seq * 7) % 21, verdict: "PASS", event_time: new Date().toISOString().slice(0, 19) + "Z" };
+      }
+      if (tbl === "main.commerce.orders") {
+        return { order_id: `ord_${8811 + seq}`, customer_tier: ["enterprise", "growth", "starter"][seq % 3], amount_usd: (89 + (seq * 47) % 900).toFixed(2), region: ["us-west-2", "eu-central-1"][seq % 2], status: "CAPTURED" };
+      }
+      if (tbl === "main.iot.sensor_readings") {
+        return { device_id: `sns-${309 + seq}`, facility: ["bay-alpha", "fab-west-3"][seq % 2], temp_c: (21 + (seq % 9) * 0.7).toFixed(2), vibration_rms: (0.1 + (seq % 5) * 0.03).toFixed(3) };
+      }
+      const cols = state.tables[tbl].cols.map(c => c.split(" ")[0]);
+      const obj = {};
+      cols.forEach((c, i) => obj[c] = i === 0 ? `row_${seq}` : (c.includes("ms") || c.includes("ns") ? 12 + seq : "ok"));
+      return obj;
+    }
+
+    let seq = 1;
+    function ingestBatch(count, fmt) {
+      const t = state.tables[state.selected];
+      state.rowsCommitted += count;
+      state.commits += 1;
+      state.reqs += 1;
+      t.version += 1;
+      t.files += 1;
+      const r = makeSyntheticRow(state.selected, seq++);
+      t.rows.unshift(r);
+      t.logs.unshift({ v: t.version, op: "WRITE", added: 1, numRecords: count, bytes: count * 142, file: `part-0000${t.files}-snappy.parquet` });
+      logWire("log-ok", `gRPC ${fmt} ACK ${state.selected}: +${count} rows (durability_ack_up_to_offset=${state.rowsCommitted - 1}, Delta v${t.version})`);
+      renderAll();
+    }
+
+    document.getElementById("btn-json").addEventListener("click", () => ingestBatch(250, "JSON"));
+    document.getElementById("btn-avro").addEventListener("click", () => ingestBatch(100, "AVRO"));
+    document.getElementById("btn-schema-err").addEventListener("click", () => {
+      state.schemaRej += 1; state.reqs += 1;
+      logWire("log-warn", `HTTP 400 INVALID_PARAMETER_VALUE (Error Code: 4044): FIELD_NOT_IN_TABLE "unknown_col" on ${state.selected}`);
+      renderKPIs();
+    });
+    document.getElementById("btn-rbac-err").addEventListener("click", () => {
+      state.rbacDenials += 1;
+      logWire("log-err", `gRPC PERMISSION_DENIED (Error Code: 4, Error State: 0): token scoped to main.telemetry.events denied MODIFY on main.secret.audit`);
+      renderKPIs();
+    });
+    document.getElementById("btn-fault").addEventListener("click", () => {
+      state.fault = state.fault === "none" ? "close-stream:200ms" : "none";
+      logWire(state.fault === "none" ? "log-info" : "log-warn", state.fault === "none" ? `POST /api/2.1/zerobus/fault -> cleared` : `POST /api/2.1/zerobus/fault -> CloseStreamSignal armed (200ms)`);
+      renderKPIs();
+    });
+    document.getElementById("btn-compact").addEventListener("click", () => {
+      const t = state.tables[state.selected];
+      if (t.files <= 1) return logWire("log-info", `zerobusd compact ${state.selected}: already 1 optimal Parquet file.`);
+      const prev = t.files;
+      t.files = 1; t.version += 1; state.commits += 1;
+      t.logs.unshift({ v: t.version, op: "OPTIMIZE", added: 1, numRecords: t.rows.length, bytes: 1940, file: `compacted-v${t.version}-snappy.parquet (removed ${prev})` });
+      logWire("log-ok", `zerobusd compact ${state.selected}: bin-packed ${prev} Parquet files -> 1 (Delta v${t.version})`);
+      renderAll();
+    });
+    document.getElementById("btn-create-tbl").addEventListener("click", () => {
+      const sql = document.getElementById("create-sql").value.trim();
+      const m = sql.match(/CREATE\s+TABLE\s+([a-zA-Z0-9_]+\.[a-zA-Z0-9_]+\.[a-zA-Z0-9_]+)\s*\(([^)]+)\)/i);
+      if (!m) return logWire("log-err", `DDL parse error: expected CREATE TABLE catalog.schema.table (...) USING DELTA;`);
+      const name = m[1];
+      const cols = m[2].split(",").map(s => s.trim()).filter(Boolean);
+      state.tables[name] = { version: 0, files: 0, cols, rows: [], logs: [{ v: 0, op: "CREATE TABLE", added: 0, numRecords: 0, bytes: 0, file: "protocol(minReader=1,minWriter=2)" }] };
+      state.selected = name;
+      logWire("log-ok", `POST /api/2.1/unity-catalog/tables -> created ${name} (Delta v0)`);
+      renderAll();
+    });
+
+    document.querySelectorAll(".tab-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      ["rows", "sql", "log", "sdk"].forEach(t => document.getElementById("tab-" + t).style.display = t === b.dataset.tab ? "block" : "none");
+      if (b.dataset.tab === "sql") updateSqlPreset("preview");
+    }));
+    document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => updateSqlPreset(b.dataset.q)));
+    document.getElementById("btn-run-sql").addEventListener("click", () => runSql("custom"));
+    document.querySelectorAll(".snip-btn").forEach(b => b.addEventListener("click", () => {
+      document.querySelectorAll(".snip-btn").forEach(x => x.classList.remove("active"));
+      b.classList.add("active");
+      state.snip = b.dataset.s;
+      renderSnippet();
+    }));
+    document.getElementById("btn-copy-snip").addEventListener("click", (e) => {
+      navigator.clipboard?.writeText(document.getElementById("sdk-out").textContent);
+      e.target.textContent = "Copied!";
+      setTimeout(() => e.target.textContent = "Copy Snippet", 1200);
+    });
+
+    function renderAll() { renderKPIs(); renderTableList(); renderTableView(); }
+    logWire("log-ok", "zerobusd v0.2.1 ready: gRPC :50051, HTTP/UC :8080, OTLP :4317, Kafka :9092, MQTT :1883");
+    logWire("log-info", "OAuth JWT minted for sp-agent-ingest (main.telemetry.events, main.commerce.orders)");
+    logWire("log-ok", "VCR conformance audit passed: 6 live Databricks cassettes, 0 strict diffs");
+    renderAll();
+  </script>
+</body>
+</html>

@@ -10,11 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.1] - 2026-12-21
 
 ### Fixed
-- **crates.io Documentation Link:** Updated binary-only `zerobusd`'s `documentation` URL to `https://docs.rs/zerobus-frontends` so crates.io links to working library docs instead of a failed docs.rs build (and avoided redundant `package.homepage` warnings where `homepage == repository`).
+- **crates.io Metadata & Documentation Links:** Set `homepage = "https://david-engelmann.github.io/zerobus-local/"` across all 6 workspace crates and updated binary-only `zerobusd`'s `documentation` URL to `https://docs.rs/zerobus-frontends` so crates.io links to working library docs and the live product site with zero Cargo manifest warnings.
 
 ### Added
-- **GHCR OCI Labels:** Added standard `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`.
-- **README & Community Polish:** Added quick navigation links, cross-renderer ASCII architecture diagram, embedded Web Console v2 screenshot (`docs/images/console-v2.png` referenced via absolute raw URL for crates.io), `.github/dependabot.yml` (weekly `cargo` and `github-actions` updates), and `.github/ISSUE_TEMPLATE/config.yml` linking Security reports and GitHub Discussions.
+- **Product Landing Page & Interactive Browser Demo (`site/`):** Published a self-contained GitHub Pages site (`https://david-engelmann.github.io/zerobus-local/`) and interactive client-side Console Sandbox (`demo.html`) via `.github/workflows/pages.yml`, allowing visitors to stream simulated JSON/Avro rows, trigger `4044` / `403` errors, inject chaos faults, compact tables, and run simulated DuckDB `delta_scan()` queries with zero setup.
+- **High-Resolution Launch Visual Assets (`docs/images/`):** Added custom retina-rendered `hero-banner.png`, animated split-screen `demo-walkthrough.gif`, live framed `console-hero.png` (capturing a seeded 4-table `zerobusd v0.2.1` instance), `architecture.png`, and `benchmarks.png`.
+- **Redesigned `README.md`:** Replaced text-heavy layout with a centered hero showcase, cohesive badge strip, animated money-shot GIF, 2-line SDK diff, visual architecture/benchmarks/console previews, and collapsible detail sections (all absolute URLs for seamless rendering on both GitHub and `crates.io`).
+- **GHCR OCI Labels & Community Hygiene:** Added `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`, `.github/dependabot.yml` (weekly `cargo` and `github-actions`), `.github/ISSUE_TEMPLATE/config.yml`, and enabled GitHub Discussions.
 
 ## [0.2.0] - 2026-12-14
 

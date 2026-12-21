@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-sink"
 readme = "../../README.md"
 description = "Batched ACID Delta Lake storage sink (delta-rs + object_store) with strict schema enforcement and edge spooling."

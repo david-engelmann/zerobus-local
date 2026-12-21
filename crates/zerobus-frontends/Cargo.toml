@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-frontends"
 readme = "../../README.md"
 description = "gRPC, Arrow Flight, REST/UC, OTLP, Kafka producer, and MQTT v5 protocol frontends for zerobusd."

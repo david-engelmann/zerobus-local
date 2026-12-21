@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-proto"
 readme = "../../README.md"
 description = "Wire contracts, official Zerobus v3.3.0 Protobuf definitions, Unity Catalog metadata schemas, and Arrow Flight framing for zerobusd."

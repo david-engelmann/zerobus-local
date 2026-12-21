@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-auth"
 readme = "../../README.md"
 description = "Local OAuth 2.0 JWT token issuer, self-signed TLS/mTLS provisioning, and Unity Catalog RBAC evaluator for zerobusd."

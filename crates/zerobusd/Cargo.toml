@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-frontends"
 readme = "../../README.md"
 description = "MinIO-style local ingest daemon wire-compatible with Databricks Zerobus Ingest landing ACID Delta tables."

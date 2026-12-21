@@ -5,6 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
 documentation = "https://docs.rs/zerobus-vcr"
 readme = "../../README.md"
 description = "Token-scrubbing HTTP/gRPC VCR recorder, leak auditor, and Databricks conformance replayer."

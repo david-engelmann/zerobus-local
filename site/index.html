@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>zerobus-local (zerobusd) — Local Databricks Zerobus Ingest Daemon</title>
+  <meta name="description" content="Self-hostable Rust ingest daemon wire-compatible with Databricks Zerobus Ingest v3.3.0, landing real ACID Delta Lake tables offline via delta-rs." />
+  <meta property="og:title" content="zerobus-local (zerobusd)" />
+  <meta property="og:description" content="Wire-compatible local Databricks Zerobus Ingest daemon landing real ACID Delta Lake tables offline." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://david-engelmann.github.io/zerobus-local/" />
+  <meta property="og:image" content="https://david-engelmann.github.io/zerobus-local/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="zerobus-local (zerobusd)" />
+  <meta name="twitter:description" content="Wire-compatible local Databricks Zerobus Ingest daemon landing real ACID Delta Lake tables offline." />
+  <meta name="twitter:image" content="https://david-engelmann.github.io/zerobus-local/assets/og-card.png" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --bg-alt: #0b1120;
+      --card: #101829;
+      --card-hover: #141f36;
+      --border: #21304f;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #ff5a36;
+      --accent-soft: rgba(255, 90, 54, 0.14);
+      --teal: #2dd4bf;
+      --teal-soft: rgba(45, 212, 191, 0.12);
+      --blue: #60a5fa;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    /* Sticky nav */
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 11, 20, 0.84);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .nav-inner {
+      max-width: 1180px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1rem; letter-spacing: -0.02em; }
+    .brand-pill {
+      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      background: var(--accent-soft); border: 1px solid rgba(255, 90, 54, 0.45);
+      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 600;
+    }
+    .nav-cta:hover { background: var(--accent); color: #fff !important; }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      padding: 68px 0 48px;
+      background:
+        radial-gradient(ellipse 760px 380px at 50% 0%, rgba(255, 90, 54, 0.16), transparent 68%),
+        radial-gradient(ellipse 680px 360px at 82% 26%, rgba(45, 212, 191, 0.12), transparent 68%);
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid rgba(45, 212, 191, 0.32); background: var(--teal-soft); color: #99f6e4;
+      margin-bottom: 22px;
+    }
+    .hero h1 {
+      font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+      font-weight: 850; letter-spacing: -0.04em; line-height: 1.06;
+      max-width: 900px; margin: 0 auto 20px;
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p.lead {
+      font-size: clamp(1.05rem, 2vw, 1.24rem); color: var(--muted);
+      max-width: 720px; margin: 0 auto 30px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 0.94rem;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      cursor: pointer; transition: 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--muted); }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff5a36 0%, #f97316 100%);
+      border-color: #ff7354; color: #fff;
+      box-shadow: 0 12px 30px rgba(255, 90, 54, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.07); }
+
+    /* Install bar */
+    .install-box {
+      max-width: 680px; margin: 0 auto 14px;
+      background: #0a0f1c; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      text-align: left;
+    }
+    .install-tabs {
+      display: flex; border-bottom: 1px solid var(--border); background: #0f172a;
+    }
+    .install-tab {
+      flex: 1; padding: 9px 12px; border: none; background: transparent;
+      color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .install-tab.active { color: #fff; background: #141f36; box-shadow: inset 0 -2px 0 var(--accent); }
+    .install-cmd {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 16px; font-family: "SF Mono", Menlo, monospace; font-size: 0.88rem; color: #e2e8f0;
+    }
+    .copy-btn {
+      padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .copy-btn:hover { color: #fff; border-color: var(--teal); }
+    .disclaimer { font-size: 0.78rem; color: var(--dim); margin-top: 10px; }
+
+    /* Money shot media frame */
+    .media-frame {
+      margin: 42px auto 0; max-width: 1080px;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 90, 54, 0.08);
+      background: #070b14;
+    }
+    .media-frame img { width: 100%; display: block; }
+
+    /* Sections */
+    section { padding: 72px 0; border-top: 1px solid rgba(148, 163, 184, 0.08); }
+    .sec-head { text-align: center; max-width: 720px; margin: 0 auto 40px; }
+    .sec-tag {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.76rem; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); margin-bottom: 10px;
+    }
+    .sec-head h2 { font-size: clamp(1.7rem, 3.2vw, 2.3rem); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px; }
+    .sec-head p { color: var(--muted); font-size: 1rem; }
+
+    /* Feature cards */
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .feat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+      transition: 0.16s ease;
+    }
+    .feat-card:hover { background: var(--card-hover); border-color: rgba(255, 90, 54, 0.35); transform: translateY(-2px); }
+    .feat-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 38px; height: 38px; border-radius: 10px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.85rem; font-weight: 800;
+      background: var(--accent-soft); color: #fdba74; border: 1px solid rgba(255, 90, 54, 0.3);
+      margin-bottom: 14px;
+    }
+    .feat-icon.t { background: var(--teal-soft); color: #5eead4; border-color: rgba(45, 212, 191, 0.3); }
+    .feat-card h3 { font-size: 1.04rem; margin-bottom: 6px; }
+    .feat-card p { font-size: 0.9rem; color: var(--muted); }
+
+    /* SDK diff switcher */
+    .sdk-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+      max-width: 920px; margin: 0 auto;
+    }
+    .sdk-tabs { display: flex; gap: 6px; padding: 12px 16px; background: #0c1322; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .sdk-tab {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .sdk-tab.active { background: var(--accent-soft); border-color: rgba(255, 90, 54, 0.45); color: #fff; }
+    pre.code-block {
+      margin: 0; padding: 22px 24px; font-size: 0.86rem; line-height: 1.62;
+      overflow-x: auto; background: #080d18; color: #e2e8f0;
+    }
+    .diff-del { color: #fca5a5; background: rgba(239, 68, 68, 0.12); display: inline-block; width: 100%; }
+    .diff-add { color: #86efac; background: rgba(34, 197, 94, 0.12); display: inline-block; width: 100%; }
+    .c-kw { color: #c084fc; } .c-str { color: #86efac; } .c-cm { color: #64748b; } .c-fn { color: #60a5fa; }
+
+    /* Architecture explorer */
+    .proto-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
+    .proto-pill {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .proto-pill.active { border-color: var(--teal); color: #fff; background: var(--teal-soft); }
+    .proto-detail {
+      max-width: 900px; margin: 0 auto 28px;
+      background: #0c1322; border: 1px solid rgba(45, 212, 191, 0.28); border-radius: 12px;
+      padding: 16px 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .proto-detail strong { color: #5eead4; font-size: 0.96rem; }
+    .proto-detail span { color: var(--muted); font-size: 0.88rem; }
+    .proto-port { font-family: "SF Mono", Menlo, monospace; font-size: 0.8rem; color: #fdba74; background: #080d18; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); }
+
+    /* Comparison table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 14px 18px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); text-align: left; }
+    th { background: #0c1322; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    tr:last-child td { border-bottom: none; }
+    .ok { color: var(--ok); font-weight: 600; }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid rgba(148, 163, 184, 0.12); padding: 40px 0;
+      text-align: center; color: var(--dim); font-size: 0.86rem;
+    }
+    footer .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-bottom: 12px; color: var(--muted); }
+    footer .foot-links a:hover { color: var(--text); }
+    @media (max-width: 720px) {
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <span>zerobus-local</span>
+        <span class="brand-pill">zerobusd</span>
+      </a>
+      <div class="nav-links">
+        <a href="#sdk">SDK Drop-In</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#compare">Compatibility</a>
+        <a href="https://crates.io/crates/zerobusd">crates.io</a>
+        <a href="https://github.com/david-engelmann/zerobus-local">GitHub</a>
+        <a href="demo.html" class="nav-cta">Interactive Demo &rarr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="container">
+      <div class="eyebrow">v0.2.1 &middot; Official Zerobus v3.3.0 Wire Parity &middot; 6 Live VCR Cassettes (0 Diffs)</div>
+      <h1>Databricks Zerobus Ingest,<br/>Running 100% Locally.</h1>
+      <p class="lead">
+        Point the official Rust or Python Zerobus SDK at <code>zerobusd</code>—changing only the endpoint and credentials—and land real ACID Delta Lake tables on your laptop or in offline CI.
+      </p>
+      <div class="hero-actions">
+        <a href="demo.html" class="btn btn-primary">Launch Interactive Console Demo &rarr;</a>
+        <a href="https://github.com/david-engelmann/zerobus-local" class="btn">View on GitHub</a>
+        <a href="https://docs.rs/zerobus-frontends" class="btn">API Docs</a>
+      </div>
+
+      <div class="install-box">
+        <div class="install-tabs">
+          <button class="install-tab active" data-cmd="cargo binstall zerobusd && zerobusd serve">cargo-binstall</button>
+          <button class="install-tab" data-cmd="docker pull ghcr.io/david-engelmann/zerobus-local:latest">Docker (GHCR)</button>
+          <button class="install-tab" data-cmd="cargo install zerobusd && zerobusd serve">cargo install</button>
+        </div>
+        <div class="install-cmd">
+          <code id="install-text">cargo binstall zerobusd && zerobusd serve</code>
+          <button class="copy-btn" id="copy-install">Copy</button>
+        </div>
+      </div>
+      <div class="disclaimer">MIT Licensed &middot; Not affiliated with or endorsed by Databricks.</div>
+
+      <div class="media-frame">
+        <img src="assets/demo-walkthrough.gif" alt="Animated walkthrough: boot zerobusd, stream official Zerobus SDK records, query committed ACID Delta Lake with DuckDB" />
+      </div>
+    </div>
+  </header>
+
+  <section id="features">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Why zerobus-local</div>
+        <h2>MinIO-Style Infrastructure, Not a Mock.</h2>
+        <p>Every request passes real OAuth 2.0 JWT verification, Unity Catalog RBAC, strict schema validation, and commits durable Parquet + <code>_delta_log</code> transactions.</p>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">gRPC</div>
+          <h3>Official v3.3.0 Wire Contract</h3>
+          <p><code>EphemeralStream</code>, durable <code>PersistentStream</code>, idempotent <code>RetireStream</code>, <code>CloseStreamSignal</code>, and unary <code>InsertRecords</code> in exact <code>proto2</code>.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon t">ACID</div>
+          <h3>Real Delta Lake Output</h3>
+          <p>Reads back cleanly in DuckDB (<code>delta_scan</code>), <code>delta-rs</code>, Polars, and Spark. Includes atomic <code>zerobusd compact</code> &amp; <code>vacuum</code>.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">AUTH</div>
+          <h3>Fidelity Error Responses</h3>
+          <p>Matches live Databricks <code>error_id</code>, <code>request_id</code>, HTTP <code>4044</code> schema mismatches, cross-table 403 denials, and Flight Error Code <code>4052</code>.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon t">CI</div>
+          <h3>Crash-Safe &amp; Embeddable</h3>
+          <p>Persisted stream watermarks survive <code>SIGKILL</code> with zero duplicate offsets. Embed directly in Rust tests via <code>ZerobusTestServer</code>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sdk">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Drop-In Compatibility</div>
+        <h2>Two Lines From Cloud to Localhost.</h2>
+        <p>Keep your exact serialization, retry loops, and offset ACK handling intact across dev, staging, and offline CI.</p>
+      </div>
+      <div class="sdk-panel">
+        <div class="sdk-tabs">
+          <button class="sdk-tab active" data-tab="rust">Rust SDK (v3.3.0)</button>
+          <button class="sdk-tab" data-tab="python">Python SDK (v1.12.0)</button>
+          <button class="sdk-tab" data-tab="testkit">In-Process Rust Test</button>
+        </div>
+        <pre class="code-block" id="sdk-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Architecture</div>
+        <h2>Six Frontends. One Self-Hostable Binary.</h2>
+        <p>Click any subsystem below to inspect its bind port, wire fidelity, and role in the pipeline.</p>
+      </div>
+      <div class="proto-pills" id="proto-pills"></div>
+      <div class="proto-detail" id="proto-detail"></div>
+      <div class="media-frame" style="margin-top:0;">
+        <img src="assets/architecture.png" alt="zerobusd architecture diagram" />
+      </div>
+    </div>
+  </section>
+
+  <section id="console">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Embedded Web Console</div>
+        <h2>Inspect Live Tables, Mint JWTs &amp; Inject Faults.</h2>
+        <p>Ships built right inside the binary at <code>http://127.0.0.1:8080/</code>—zero extra containers or dashboards.</p>
+      </div>
+      <div class="media-frame" style="margin-top:0;">
+        <img src="assets/console-hero.png" alt="zerobusd live Web Console showing committed rows across 4 Delta tables" />
+      </div>
+      <div style="text-align:center; margin-top:26px;">
+        <a href="demo.html" class="btn btn-primary">Try the Interactive Console in Your Browser &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="benchmarks">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Verified Performance</div>
+        <h2>Fast Enough for Heavy CI &amp; Load Tests.</h2>
+        <p>Measured end-to-end with real ACID <code>delta-rs</code> Parquet commits across 120,000 rows on Apple M3 Max.</p>
+      </div>
+      <div class="media-frame" style="margin-top:0;">
+        <img src="assets/benchmarks.png" alt="zerobusd throughput and latency benchmarks on Apple M3 Max" />
+      </div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Conformance</div>
+        <h2>Measured Compatibility Matrix</h2>
+        <p>Validated offline against 6 scrubbed live Databricks cassettes (16 interactions, 0 strict diffs).</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Capability</th><th>Cloud Databricks</th><th>zerobusd (Local)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Zerobus gRPC <code>EphemeralStream</code> / <code>InsertRecords</code></td><td>Managed service</td><td class="ok">Exact proto2 v3.3.0 parity</td></tr>
+            <tr><td><code>PersistentStream</code> / <code>RetireStream</code> / Avro</td><td>Managed service</td><td class="ok">SIGKILL-safe persisted offsets</td></tr>
+            <tr><td>OAuth 2.0 <code>/oidc/v1/token</code> &amp; UC RBAC</td><td>Workspace OAuth</td><td class="ok">Matching error_id &amp; request_id</td></tr>
+            <tr><td>Arrow Flight <code>DoPut</code> &amp; <code>GetSchema</code></td><td>UNIMPLEMENTED (4052)</td><td class="ok">Exact Error Code 4052 match</td></tr>
+            <tr><td>REST <code>/zerobus/v1/tables/{t}/insert</code></td><td>Async queue (200)</td><td class="ok">Sync ACID commit (200) + 4044</td></tr>
+            <tr><td>Kafka Producer &amp; MQTT v5 Extensions</td><td>Not supported</td><td class="ok">Built-in local extensions</td></tr>
+            <tr><td>Cost, Cloud Account &amp; Setup Time</td><td>Workspace + credits</td><td class="ok">$0 &middot; starts in &lt;50ms offline</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="foot-links">
+        <a href="demo.html">Interactive Demo</a>
+        <a href="https://github.com/david-engelmann/zerobus-local">GitHub</a>
+        <a href="https://crates.io/crates/zerobusd">crates.io</a>
+        <a href="https://docs.rs/zerobus-frontends">docs.rs</a>
+        <a href="https://github.com/david-engelmann/zerobus-local/blob/main/COMPATIBILITY.md">Compatibility</a>
+        <a href="https://github.com/david-engelmann/zerobus-local/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://github.com/david-engelmann/zerobus-local/blob/main/SECURITY.md">Security</a>
+      </div>
+      <p>MIT License &middot; Not affiliated with or endorsed by Databricks.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Install tabs
+    const installText = document.getElementById("install-text");
+    document.querySelectorAll(".install-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".install-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        installText.textContent = btn.dataset.cmd;
+      });
+    });
+    document.getElementById("copy-install").addEventListener("click", (e) => {
+      navigator.clipboard?.writeText(installText.textContent);
+      e.target.textContent = "Copied!";
+      setTimeout(() => e.target.textContent = "Copy", 1400);
+    });
+
+    // SDK switcher
+    const sdkSnippets = {
+      rust: `<span class="c-cm">// Official databricks-zerobus-ingest-sdk v3.3.0 — change only endpoint &amp; creds</span>
+<span class="c-kw">let</span> sdk = <span class="c-fn">ZerobusSdk::builder</span>()
+<span class="diff-del">-   .endpoint("https://&lt;workspace&gt;.zerobus.us-west-2.cloud.databricks.com")</span>
+<span class="diff-add">+   .endpoint("http://127.0.0.1:50051")</span>
+<span class="diff-del">-   .unity_catalog_url("https://&lt;workspace&gt;.cloud.databricks.com")</span>
+<span class="diff-add">+   .unity_catalog_url("http://127.0.0.1:8080")</span>
+<span class="diff-add">+   .no_tls()</span>
+    .<span class="c-fn">build</span>()?;
+
+<span class="c-kw">let mut</span> stream = sdk.<span class="c-fn">stream_builder</span>()
+    .<span class="c-fn">table</span>(<span class="c-str">"main.telemetry.events"</span>)
+    .<span class="c-fn">oauth</span>(<span class="c-str">"sp-agent-ingest"</span>, <span class="c-str">"local-dev-secret"</span>)
+    .<span class="c-fn">json</span>().<span class="c-fn">build</span>().<span class="c-kw">await</span>?;`,
+      python: `<span class="c-cm"># Official Python SDK — uv run --with databricks-zerobus-ingest-sdk python3 examples/python_sdk_quickstart.py</span>
+<span class="c-kw">from</span> zerobus.sdk.sync <span class="c-kw">import</span> ZerobusSdk
+
+sdk = <span class="c-fn">ZerobusSdk</span>(
+    server_endpoint=<span class="c-str">"http://127.0.0.1:50051"</span>,
+    unity_catalog_url=<span class="c-str">"http://127.0.0.1:8080"</span>,
+)
+stream = sdk.<span class="c-fn">create_stream</span>(
+    client_id=<span class="c-str">"sp-agent-ingest"</span>,
+    client_secret=<span class="c-str">"local-dev-secret"</span>,
+    table_properties=TableProperties(<span class="c-str">"main.telemetry.events"</span>),
+)
+stream.<span class="c-fn">ingest_record</span>({<span class="c-str">"event_id"</span>: <span class="c-str">"evt_1"</span>, <span class="c-str">"latency_ms"</span>: 11, ...})`,
+      testkit: `<span class="c-cm">// Embedded in-process harness — zero ports, zero config, zero cleanup scripts</span>
+<span class="c-kw">use</span> zerobus_frontends::ZerobusTestServer;
+
+<span class="c-kw">let</span> srv = <span class="c-fn">ZerobusTestServer::start</span>().<span class="c-kw">await</span>?;
+<span class="c-cm">// Point any SDK at srv.grpc_endpoint() and srv.http_url()</span>
+<span class="c-kw">let</span> table = srv.<span class="c-fn">inspect</span>(<span class="c-str">"main.telemetry.events"</span>, 10).<span class="c-kw">await</span>?;
+<span class="c-fn">assert_eq!</span>(table.rows.len(), 1);
+srv.<span class="c-fn">shutdown</span>().<span class="c-kw">await</span>;`
+    };
+    const sdkCode = document.getElementById("sdk-code");
+    sdkCode.innerHTML = sdkSnippets.rust;
+    document.querySelectorAll(".sdk-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sdk-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        sdkCode.innerHTML = sdkSnippets[btn.dataset.tab];
+      });
+    });
+
+    // Interactive Architecture Explorer
+    const protos = [
+      { id: "grpc", label: "gRPC v3.3.0", port: "127.0.0.1:50051", desc: "Exact official syntax = \"proto2\" contract: EphemeralStream (JSON/Proto/Avro), unary InsertRecords, and typed SchemaValidationCause." },
+      { id: "persist", label: "PersistentStream", port: "127.0.0.1:50051", desc: "Durable stream watermarks persisted via atomic sync_all + rename. Deduplicates replayed offsets after SIGKILL and supports idempotent RetireStream." },
+      { id: "flight", label: "Arrow Flight", port: "127.0.0.1:50051", desc: "Streams Arrow IPC batches via DoPut returning offset_id PutResult metadata. GetSchema matches live Databricks UNIMPLEMENTED (Error Code: 4052)." },
+      { id: "oauth", label: "OAuth + UC RBAC", port: "127.0.0.1:8080", desc: "Issues scoped JWTs via /oidc/v1/token with authorization_details. Enforces USE_CATALOG, USE_SCHEMA, MODIFY, and SELECT before touching storage." },
+      { id: "otlp", label: "OTLP Traces", port: "127.0.0.1:4317 / :8080", desc: "Reproduces live 403 protobuf denials on table-scoped tokens AND commits OpenTelemetry spans directly to local Delta tables." },
+      { id: "kafka", label: "Kafka (ext)", port: "127.0.0.1:9092", desc: "Local extension (no Databricks counterpart): write-only Kafka producer supporting RecordBatch v2, MessageSet v0/v1, and SASL/OAUTHBEARER JWTs." },
+      { id: "mqtt", label: "MQTT v5 (ext)", port: "127.0.0.1:1883", desc: "Local extension (no Databricks counterpart): QoS 0/1 PUBLISH mapping catalog/schema/table topics directly to Delta tables." },
+      { id: "delta", label: "delta-rs ACID", port: "Disk / S3 / SeaweedFS", desc: "Bounded per-table channels with backpressure, Parquet + _delta_log commits, atomic compact & vacuum, readable via DuckDB delta_scan()." }
+    ];
+    const pillsEl = document.getElementById("proto-pills");
+    const detailEl = document.getElementById("proto-detail");
+    function renderProto(id) {
+      const p = protos.find(x => x.id === id);
+      pillsEl.querySelectorAll(".proto-pill").forEach(b => b.classList.toggle("active", b.dataset.id === id));
+      detailEl.innerHTML = `<div><strong>${p.label}</strong> &mdash; <span>${p.desc}</span></div><span class="proto-port">${p.port}</span>`;
+    }
+    protos.forEach(p => {
+      const b = document.createElement("button");
+      b.className = "proto-pill";
+      b.dataset.id = p.id;
+      b.textContent = p.label;
+      b.addEventListener("click", () => renderProto(p.id));
+      pillsEl.appendChild(b);
+    });
+    renderProto("grpc");
+  </script>
+</body>
+</html>
