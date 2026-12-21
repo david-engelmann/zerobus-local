@@ -17,6 +17,12 @@ RUN cargo build --release --bin zerobusd
 
 FROM debian:bookworm-slim AS runtime
 
+LABEL org.opencontainers.image.title="zerobusd" \
+      org.opencontainers.image.description="MinIO-style local ingest daemon wire-compatible with Databricks Zerobus Ingest, landing real ACID Delta Lake tables offline." \
+      org.opencontainers.image.url="https://github.com/david-engelmann/zerobus-local" \
+      org.opencontainers.image.source="https://github.com/david-engelmann/zerobus-local" \
+      org.opencontainers.image.licenses="MIT"
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \

@@ -5,9 +5,44 @@
 [![Docs.rs](https://docs.rs/zerobus-frontends/badge.svg)](https://docs.rs/zerobus-frontends)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+[Quickstart](#install--quickstart) · [Official SDKs](#official-databricks-sdk-configuration) · [Compatibility](https://github.com/david-engelmann/zerobus-local/blob/main/COMPATIBILITY.md) · [Roadmap](https://github.com/david-engelmann/zerobus-local/blob/main/ROADMAP.md) · [Security](https://github.com/david-engelmann/zerobus-local/blob/main/SECURITY.md) · [Changelog](https://github.com/david-engelmann/zerobus-local/blob/main/CHANGELOG.md)
+
 `zerobus-local` (`zerobusd`) is a self-hostable local ingest daemon wire-compatible with **Databricks Zerobus Ingest** (`v3.3.0`) that lands real ACID Delta Lake tables via `delta-rs` on your laptop or in offline CI. It is built for data and platform engineers developing and testing official Databricks Zerobus producers locally—receiving the same acknowledgments, error codes, and OAuth/Unity Catalog RBAC rejections without cloud accounts or cloud spend.
 
 > Not affiliated with or endorsed by Databricks.
+
+## Architecture
+
+```text
+  ┌─────────────────────────┐      ┌────────────────────────────────────────┐
+  │  Official Zerobus SDKs  │─────▶│  gRPC (v3.3.0 proto2)  :50051          │
+  │  (Rust / Python / etc.) │      │   ├─ EphemeralStream / PersistentStream│
+  │                         │      │   ├─ RetireStream / InsertRecords      │
+  │  Arrow Flight / REST    │─────▶│   └─ Arrow Flight DoPut                │
+  │  OAuth 2.0 / UC Clients │      │                                        │
+  │  OTLP / Kafka / MQTT    │─────▶│  HTTP / UC / OAuth     :8080           │
+  └─────────────────────────┘      │  OTLP (:4317) · Kafka (:9092) · MQTT   │
+                                   └───────────────────┬────────────────────┘
+                                                       │ Auth + UC RBAC +
+                                                       │ Schema Validation
+                                                       ▼
+                                   ┌────────────────────────────────────────┐
+                                   │  Bounded Channels + delta-rs ACID Sink │
+                                   │   ├─ PersistentStream watermarks       │
+                                   │   └─ Local FS or S3/SeaweedFS          │
+                                   └───────────────────┬────────────────────┘
+                                                       ▼
+                                   ┌────────────────────────────────────────┐
+                                   │  Real Delta Lake Tables (_delta_log +  │
+                                   │  Parquet) readable by delta-rs/DuckDB  │
+                                   └────────────────────────────────────────┘
+```
+
+## Embedded Web Console
+
+Start `zerobusd serve` and open `http://127.0.0.1:8080/` for live metrics, OAuth 2.0 sign-in, Unity Catalog table browsing/creation, interactive ingest testing, Rust/Python/`curl` snippets, and live fault injection:
+
+![zerobusd embedded Web Console v2 showing live metrics, OAuth 2.0 sign-in, Delta table preview, and interactive ingest tester](https://raw.githubusercontent.com/david-engelmann/zerobus-local/main/docs/images/console-v2.png)
 
 ## Install & Quickstart
 
@@ -177,7 +212,7 @@ docker compose up --build -d
 
 ## Known Limitations & Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for upcoming `v0.3.0` and `v1.0.0` milestones. Current `v0.2.0` boundaries:
+See [ROADMAP.md](ROADMAP.md) for upcoming `v0.3.0` and `v1.0.0` milestones. Current `v0.2.1` boundaries:
 
 - **Scalar Column Types Only:** Supports `STRING`, `INT`, `BIGINT`, `FLOAT`, `DOUBLE`, `BOOLEAN`, `TIMESTAMP`, `DATE`, `BINARY`, and `JSON`; complex nested types (`ARRAY`, `MAP`, `STRUCT`, `DECIMAL`) are scheduled for `v0.3.0`.
 - **Arrow Flight `GetSchema`:** Intentionally returns `UNIMPLEMENTED` (`Error Code: 4052, Error State: 0.`) to match live Databricks behavior; use `/api/2.1/unity-catalog/tables/{full_name}` for schema discovery.

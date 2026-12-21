@@ -161,3 +161,17 @@
   - Delta table compaction (`compact_delta_table`), `vacuum_delta_table`, zero-config `serve`, `init`, and `table {list, create, drop}` (`cli_init_zero_config_compact_vacuum_and_table_lifecycle` PASSED).
   - Official Python SDK (`databricks-zerobus-ingest-sdk v1.12.0`) `examples/python_sdk_quickstart.py` verified live against zero-config `zerobusd serve` with DuckDB `delta_scan` readback (`python-persistent-1`, `python-sdk-quickstart-1`).
   - Web Console v2 verified via browser automation at `127.0.0.1:8080` (`1280x800`): dynamic `v0.2.0` pill, Python/Rust/curl snippets, Create Table + ingest, Live Fault toggle, `0` console errors, `0` layout overlap (`browser_evidence/6b5c6bac-8a7a-46e8-8f39-8b0e9214344e/final_step_14.png`).
+
+---
+
+## 11. `v0.2.1` Launch Polish Update (`2026-12-21`)
+
+- **Metadata & Docs Fixes:**
+  - Updated `crates/zerobusd/Cargo.toml` `documentation` from `https://docs.rs/zerobusd` (which failed docs.rs because `zerobusd` is binary-only) to `https://docs.rs/zerobus-frontends`.
+  - Bumped workspace and internal path dependencies to `0.2.1` with zero manifest warnings (omitted redundant `package.homepage` where equal to `repository`).
+- **GHCR OCI Labels & Community Polish:**
+  - Added `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`.
+  - Added `.github/dependabot.yml` (weekly `cargo` + `github-actions`), `.github/ISSUE_TEMPLATE/config.yml` (security & Discussions links), and enabled GitHub Discussions.
+  - Uploaded `1280x640` GitHub Social Preview banner (no Databricks logos).
+  - Updated `README.md` with quick links, cross-renderer ASCII architecture diagram, and Web Console v2 screenshot (`docs/images/console-v2.png` via absolute raw GitHub URL for both GitHub and `crates.io`).
+- **Verification Gate:** `cargo fmt`, `cargo clippy --workspace --all-targets -- -D warnings`, `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, `cargo test --workspace`, `zerobusd vcr-replay --fixtures tests/fixtures/live` (`6` cassettes / `16` interactions / `0` diffs), `actionlint`, and secret leak scan all passed.

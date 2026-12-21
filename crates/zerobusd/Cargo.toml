@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-documentation = "https://docs.rs/zerobusd"
+documentation = "https://docs.rs/zerobus-frontends"
 readme = "../../README.md"
 description = "MinIO-style local ingest daemon wire-compatible with Databricks Zerobus Ingest landing ACID Delta tables."
 keywords = ["databricks", "zerobus", "delta-lake", "ingest", "cli"]
@@ -21,11 +21,11 @@ name = "zerobusd"
 path = "src/main.rs"
 
 [dependencies]
-zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
-zerobus-auth = { version = "0.2.0", path = "../zerobus-auth" }
-zerobus-sink = { version = "0.2.0", path = "../zerobus-sink" }
-zerobus-frontends = { version = "0.2.0", path = "../zerobus-frontends" }
-zerobus-vcr = { version = "0.2.0", path = "../zerobus-vcr" }
+zerobus-proto = { version = "0.2.1", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.2.1", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.2.1", path = "../zerobus-sink" }
+zerobus-frontends = { version = "0.2.1", path = "../zerobus-frontends" }
+zerobus-vcr = { version = "0.2.1", path = "../zerobus-vcr" }
 arrow.workspace = true
 arrow-flight.workspace = true
 base64.workspace = true

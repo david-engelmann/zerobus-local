@@ -12,10 +12,10 @@ keywords = ["databricks", "zerobus", "grpc", "arrow-flight", "otlp"]
 categories = ["network-programming", "web-programming"]
 
 [dependencies]
-zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
-zerobus-auth = { version = "0.2.0", path = "../zerobus-auth" }
-zerobus-sink = { version = "0.2.0", path = "../zerobus-sink" }
-zerobus-vcr = { version = "0.2.0", path = "../zerobus-vcr" }
+zerobus-proto = { version = "0.2.1", path = "../zerobus-proto" }
+zerobus-auth = { version = "0.2.1", path = "../zerobus-auth" }
+zerobus-sink = { version = "0.2.1", path = "../zerobus-sink" }
+zerobus-vcr = { version = "0.2.1", path = "../zerobus-vcr" }
 arrow.workspace = true
 arrow-flight.workspace = true
 axum.workspace = true

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Report
+    url: https://github.com/david-engelmann/zerobus-local/blob/main/SECURITY.md
+    about: Please follow our security disclosure process instead of opening a public issue.
+  - name: Questions, Ideas & Showcases
+    url: https://github.com/david-engelmann/zerobus-local/discussions
+    about: Ask usage questions or discuss roadmap ideas with the community.

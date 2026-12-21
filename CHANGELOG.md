@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
+### Fixed
+- **crates.io Documentation Link:** Updated binary-only `zerobusd`'s `documentation` URL to `https://docs.rs/zerobus-frontends` so crates.io links to working library docs instead of a failed docs.rs build (and avoided redundant `package.homepage` warnings where `homepage == repository`).
+
+### Added
+- **GHCR OCI Labels:** Added standard `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`.
+- **README & Community Polish:** Added quick navigation links, cross-renderer ASCII architecture diagram, embedded Web Console v2 screenshot (`docs/images/console-v2.png` referenced via absolute raw URL for crates.io), `.github/dependabot.yml` (weekly `cargo` and `github-actions` updates), and `.github/ISSUE_TEMPLATE/config.yml` linking Security reports and GitHub Discussions.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

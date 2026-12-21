@@ -1,6 +1,6 @@
 # Databricks Zerobus Compatibility Matrix
 
-This document measures `zerobus-local` (`zerobusd`) `0.2.0` against live Databricks Zerobus Ingest behavior captured in [`tests/fixtures/live/`](tests/fixtures/live) and tested with both the official Rust [`databricks-zerobus-ingest-sdk`](https://crates.io/crates/databricks-zerobus-ingest-sdk) (`v3.3.0`) and Python `databricks-zerobus-ingest-sdk` (`v1.12.0`).
+This document measures `zerobus-local` (`zerobusd`) `0.2.1` against live Databricks Zerobus Ingest behavior captured in [`tests/fixtures/live/`](tests/fixtures/live) and tested with both the official Rust [`databricks-zerobus-ingest-sdk`](https://crates.io/crates/databricks-zerobus-ingest-sdk) (`v3.3.0`) and Python `databricks-zerobus-ingest-sdk` (`v1.12.0`).
 
 ## Measured Conformance Summary
 

@@ -12,7 +12,7 @@ keywords = ["databricks", "zerobus", "oauth", "rbac", "tls"]
 categories = ["authentication", "config"]
 
 [dependencies]
-zerobus-proto = { version = "0.2.0", path = "../zerobus-proto" }
+zerobus-proto = { version = "0.2.1", path = "../zerobus-proto" }
 base64.workspace = true
 chrono.workspace = true
 jsonwebtoken.workspace = true
