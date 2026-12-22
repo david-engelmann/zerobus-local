@@ -38,7 +38,7 @@ jobs:
           cp "target/x86_64-unknown-linux-gnu/release/zerobusd" zerobusd
           tar -czf "dist/${ARCHIVE}" zerobusd LICENSE NOTICE README.md
           shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-release-artifact
           path: dist/*
