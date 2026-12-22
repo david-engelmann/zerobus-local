@@ -22,7 +22,9 @@
   <a href="https://github.com/david-engelmann/zerobus-local/blob/main/ROADMAP.md">Roadmap</a>
 </p>
 
-`zerobus-local` (`zerobusd`) is a self-hostable local ingest daemon wire-compatible with **Databricks Zerobus Ingest** (`v3.3.0`) that lands real ACID Delta Lake tables via `delta-rs` on your laptop or in offline CI. It is built for data and platform engineers developing and testing official Databricks Zerobus producers locally—receiving the same acknowledgments, error codes, and OAuth/Unity Catalog RBAC rejections without cloud accounts or cloud spend.
+**MinIO for Databricks Zerobus Ingest — run and test Zerobus pipelines locally in CI with zero cloud credentials.**
+
+`zerobus-local` (`zerobusd`) is a self-hostable local ingest daemon wire-compatible with **Databricks Zerobus Ingest** (`v3.3.0`) that lands real ACID Delta Lake tables via `delta-rs` on your laptop or in offline CI. Point the official Rust or Python SDK at `127.0.0.1` and receive the same acknowledgments, error codes, and OAuth/Unity Catalog RBAC rejections without cloud accounts or cloud spend.
 
 > Not affiliated with or endorsed by Databricks.
 
@@ -241,6 +243,38 @@ Supported overrides: `ZEROBUS_BIND_GRPC`, `ZEROBUS_BIND_HTTP`, `ZEROBUS_BIND_OTL
 
 ---
 
+## Drop-In GitHub Actions / CI Integration
+
+Add `zerobusd` to any offline CI workflow in 15 lines with zero cloud secrets:
+
+```yaml
+jobs:
+  integration-test:
+    runs-on: ubuntu-latest
+    services:
+      zerobusd:
+        image: ghcr.io/david-engelmann/zerobus-local:latest
+        ports:
+          - 127.0.0.1:50051:50051
+          - 127.0.0.1:8080:8080
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for zerobusd
+        run: |
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8080/readyz && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Run producer tests offline
+        env:
+          ZEROBUS_ENDPOINT: http://127.0.0.1:50051
+          UNITY_CATALOG_URL: http://127.0.0.1:8080
+        run: pytest # or cargo test / go test
+```
+
+---
+
 ## Benchmarks
 
 <p align="center">
@@ -260,6 +294,11 @@ Measured with `cargo run --release -p zerobus-frontends --example bench_ingest` 
 ## Feature & Compatibility Matrix
 
 See [COMPATIBILITY.md](https://github.com/david-engelmann/zerobus-local/blob/main/COMPATIBILITY.md) for the full conformance breakdown against live Databricks fixtures (`0` strict diffs across all `6` captured cassettes / `16` interactions).
+
+- **Wire-Verified:** Tested directly against scrubbed live Databricks cassettes (`vcr-replay --strict-diff`, `0` diffs) and official `databricks-zerobus-ingest-sdk` (`v3.3.0` Rust, `v1.12.0` Python).
+- **Local / Simulated:** Sync REST 200 commit (vs. async cloud queue), local JWT issuer/RBAC evaluator, deterministic chaos fault modes (`GET/POST /api/2.1/zerobus/fault`), and the client-side browser sandbox (`demo.html`).
+- **Local Extensions:** Kafka (`:9092`), MQTT v5 (`:1883`), local OTLP-to-Delta storage, Web Console UI, and CLI tooling (`init`, `table`, `compact`, `vacuum`, `codegen`, `tls`, `vcr-*`).
+- **Out of Scope:** Complex nested types (`ARRAY`, `MAP`, `STRUCT`, `DECIMAL` — planned for `v0.3.0`), multi-node HA clustering, and cloud Unity Catalog governance/lineage.
 
 | Surface | Mode | Default Bind | Compatibility & Scope |
 |---|---|---|---|
@@ -293,6 +332,15 @@ See [DATABRICKS_CAPTURE.md](https://github.com/david-engelmann/zerobus-local/blo
 ```bash
 cargo run --bin zerobusd -- vcr-replay --fixtures tests/fixtures/live
 ```
+
+## Databricks Local-Testing Suite
+
+Part of a small suite of offline-first Rust tools for testing lakehouse and Databricks workloads locally with zero cloud credentials:
+
+- [`lakewatch-local`](https://github.com/david-engelmann/lakewatch-local) — Offline Detection-as-Code runtime, parser validator, Sigma compiler, and MITRE ATT&CK/ATLAS analyzer for Databricks Lakewatch.
+- [`opensharing-rs`](https://github.com/david-engelmann/opensharing-rs) — Native Rust server, async client, and CLI for the Linux Foundation OpenSharing v2 & Delta Sharing protocols.
+- [`icegauge`](https://github.com/david-engelmann/icegauge) — Multi-engine Apache Iceberg REST conformance suite and token-scrubbing VCR replay proxy.
+- [`pipesql-rs`](https://github.com/david-engelmann/pipesql-rs) — Native Rust compiler, dialect validator, formatter, and DataFusion runner for Databricks SQL Pipe Syntax (`|>`).
 
 ## CLI Exit Codes
 

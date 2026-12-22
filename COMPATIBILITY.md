@@ -8,6 +8,13 @@ This document measures `zerobus-local` (`zerobusd`) `0.2.1` against live Databri
 - **Audited cassettes:** `6` files (`01_oauth_token.json` – `06_rest_insert.json`), `16` interactions, **0 strict diffs** under `zerobusd vcr-replay --strict-diff`.
 - **Official SDK E2E verification:** Switching only `.endpoint(...)`, `.unity_catalog_url(...)`, and credentials runs JSON/Proto/Avro `EphemeralStream`, resumable `PersistentStream` + `RetireStream`, and unary `InsertRecords` against `zerobusd`, landing ACID Delta rows readable via `delta-rs` and DuckDB (`delta_scan`).
 
+### Scope & Fidelity Legend
+
+- **Wire-Verified:** Confirmed against scrubbed live Databricks cassettes (`vcr-replay --strict-diff`) or official SDK descriptors.
+- **Local / Simulated:** Faithful local behavior where cloud internals differ or require cloud control planes (e.g., synchronous REST `200` ACID commit vs. async cloud queuing, local JWT signing, deterministic chaos fault injection, and the browser demo sandbox).
+- **Local Extension:** Capabilities added strictly for local/CI DX with no Databricks Zerobus counterpart (Kafka `:9092`, MQTT v5 `:1883`, local OTLP-to-Delta writes, Web Console, CLI utilities).
+- **Out of Scope:** Complex nested types (`v0.3.0`), multi-node HA clustering, cloud Unity Catalog governance/lineage.
+
 ## Feature & Protocol Matrix
 
 | Surface / Feature | Status | Cause / Notes |

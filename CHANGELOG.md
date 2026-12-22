@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **High-Resolution Launch Visual Assets (`docs/images/`):** Added custom retina-rendered `hero-banner.png`, animated split-screen `demo-walkthrough.gif`, live framed `console-hero.png` (capturing a seeded 4-table `zerobusd v0.2.1` instance), `architecture.png`, and `benchmarks.png`.
 - **Redesigned `README.md`:** Replaced text-heavy layout with a centered hero showcase, cohesive badge strip, animated money-shot GIF, 2-line SDK diff, visual architecture/benchmarks/console previews, and collapsible detail sections (all absolute URLs for seamless rendering on both GitHub and `crates.io`).
 - **GHCR OCI Labels & Community Hygiene:** Added `org.opencontainers.image.*` labels (`title`, `description`, `url`, `source`, `licenses`) to `Dockerfile`, `.github/dependabot.yml` (weekly `cargo` and `github-actions`), `.github/ISSUE_TEMPLATE/config.yml`, and enabled GitHub Discussions.
+- **CI & Release Reliability:** Decoupled advisory `macos-latest` builds (`continue-on-error: true`, `timeout-minutes: 25`) from blocking Linux gates and `crates.io` / GHCR / GitHub Release publishes, attaching macOS binaries asynchronously via `attach-macos-release` when available.
+- **Positioning, CI Integration & Honesty Docs:** Led `README.md` with the "MinIO for Databricks Zerobus Ingest" pitch, added a copy-paste GitHub Actions service-container snippet, explicit Wire-Verified / Simulated / Extension / Out-of-Scope legends in `README.md` and `COMPATIBILITY.md`, and cross-links to sibling Databricks local-testing repos.
 
 ## [0.2.0] - 2026-12-14
 
