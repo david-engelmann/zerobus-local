@@ -38,28 +38,6 @@ jobs:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --workspace --no-deps
 
-  verify-macos:
-    name: Build & Test (macos-latest, advisory)
-    runs-on: macos-latest
-    continue-on-error: true
-    timeout-minutes: 25
-    steps:
-      - name: Checkout repository (SHA-256)
-        run: |
-          git init --object-format=sha256
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
-          git checkout --detach FETCH_HEAD
-      - name: Install system dependencies
-        run: brew install protobuf cmake
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-      - name: Test workspace
-        run: cargo test --workspace
-
   msrv:
     name: MSRV Check (1.95.0)
     runs-on: ubuntu-latest

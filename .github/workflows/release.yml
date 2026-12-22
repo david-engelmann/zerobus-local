@@ -43,45 +43,6 @@ jobs:
           name: linux-release-artifact
           path: dist/*
 
-  build-macos:
-    name: Build zerobusd (${{ matrix.target }}, advisory)
-    runs-on: macos-latest
-    continue-on-error: true
-    timeout-minutes: 25
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [aarch64-apple-darwin, x86_64-apple-darwin]
-    steps:
-      - name: Checkout repository (SHA-256)
-        run: |
-          git init --object-format=sha256
-          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
-          git remote get-url origin >/dev/null 2>&1 || git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
-          git fetch --depth=1 origin "${GITHUB_SHA}" || git fetch --depth=1 origin "${GITHUB_REF}"
-          git checkout --detach FETCH_HEAD
-      - name: Install system dependencies
-        run: brew install protobuf cmake
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.target }}
-      - uses: Swatinem/rust-cache@v2
-      - name: Build release binary
-        run: cargo build --release --locked --target ${{ matrix.target }} --bin zerobusd
-      - name: Package release archive
-        run: |
-          mkdir -p dist
-          ARCHIVE="zerobusd-${GITHUB_REF_NAME}-${{ matrix.target }}.tar.gz"
-          cp "target/${{ matrix.target }}/release/zerobusd" zerobusd
-          tar -czf "dist/${ARCHIVE}" zerobusd LICENSE NOTICE README.md
-          shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-${{ matrix.target }}
-          path: dist/*
-
   publish-crates:
     name: Publish Workspace Crates to crates.io
     needs: [build-linux]
@@ -179,34 +140,3 @@ jobs:
         with:
           files: artifacts/*
           generate_release_notes: true
-
-  attach-macos-release:
-    name: Attach macOS Binaries to Release (advisory)
-    needs: [publish-release, build-macos]
-    if: ${{ always() && needs.publish-release.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download available macOS artifacts
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          pattern: macos-*
-          path: macos-artifacts
-          merge-multiple: true
-      - name: Check for macOS artifacts
-        id: check
-        run: |
-          if [ -d macos-artifacts ] && [ -n "$(find macos-artifacts -maxdepth 1 -type f)" ]; then
-            ls -lh macos-artifacts
-            echo "found=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No macOS artifacts available; skipping attachment."
-            echo "found=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Attach macOS binaries to GitHub Release
-        if: ${{ steps.check.outputs.found == 'true' }}
-        uses: softprops/action-gh-release@v2
-        with:
-          files: macos-artifacts/*
