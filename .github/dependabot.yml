@@ -7,10 +7,17 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "deps"
+    ignore:
+      # parquet is coupled to arrow 59 and deltalake 1.1; bump together when deltalake supports Arrow 60+.
+      - dependency-name: "parquet"
+        versions: [">= 60.0.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ["*"]
     commit-message:
       prefix: "ci"
