@@ -52,7 +52,7 @@ jobs:
           git checkout --detach FETCH_HEAD
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev cmake pkg-config
-      - uses: dtolnay/rust-toolchain@1.95.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
       - name: Check MSRV compilation
         run: cargo check --workspace --all-targets
