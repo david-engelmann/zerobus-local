@@ -48,7 +48,7 @@ arrow-flight = "59"
 parquet = { version = "59", features = ["arrow"] }
 deltalake = { version = "1.1", features = ["rustls", "s3"] }
 object_store = { version = "0.13", features = ["aws"] }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
 rcgen = "0.13"
