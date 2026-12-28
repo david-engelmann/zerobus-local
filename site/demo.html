@@ -7,18 +7,18 @@
   <meta name="description" content="Try zerobusd directly in your browser: stream JSON/Avro rows, trigger schema mismatch 4044 and RBAC 403 denials, run DuckDB delta_scan queries, and inspect _delta_log commits." />
   <style>
     :root {
-      --bg: #070b14;
-      --panel: #101829;
-      --panel-alt: #162138;
-      --border: #233354;
-      --code: #080d18;
-      --text: #eef2ff;
-      --muted: #8fa3c4;
-      --accent: #ff5a36;
-      --accent-soft: rgba(255, 90, 54, 0.16);
-      --teal: #2dd4bf;
-      --teal-soft: rgba(45, 212, 191, 0.14);
-      --ok: #4ade80;
+      --bg: #09090b;
+      --panel: #121318;
+      --panel-alt: #181920;
+      --border: rgba(255, 255, 255, 0.09);
+      --code: #0b0c10;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --teal: #10b981;
+      --teal-soft: rgba(16, 185, 129, 0.12);
+      --ok: #34d399;
       --warn: #fbbf24;
       --err: #f87171;
     }
@@ -134,8 +134,8 @@
     }
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--code); max-height: 360px; overflow-y: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    th, td { text-align: left; padding: 8px 11px; border-bottom: 1px solid #18233b; white-space: nowrap; }
-    th { background: #121b30; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; position: sticky; top: 0; }
+    th, td { text-align: left; padding: 8px 11px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); white-space: nowrap; }
+    th { background: #16171d; color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; position: sticky; top: 0; }
     pre.out {
       background: var(--code); border: 1px solid var(--border); border-radius: 8px;
       padding: 12px; font-size: 0.78rem; line-height: 1.5; overflow-x: auto; max-height: 320px; overflow-y: auto;
