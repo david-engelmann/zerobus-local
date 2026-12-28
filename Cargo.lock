@@ -5458,7 +5458,7 @@ checksum = "c6e61e59a957b7ccee15d2049f86e8bfd6f66968fcd88f018950662d9b86e675"
 name = "zerobus-auth"
 version = "0.2.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "jsonwebtoken",
  "proptest",
@@ -5480,7 +5480,7 @@ dependencies = [
  "arrow",
  "arrow-flight",
  "axum",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bytes",
  "databricks-zerobus-ingest-sdk",
  "deltalake",
@@ -5542,7 +5542,7 @@ dependencies = [
  "apache-avro",
  "arrow",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "deltalake",
  "futures",
@@ -5567,7 +5567,7 @@ dependencies = [
 name = "zerobus-vcr"
 version = "0.2.1"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "proptest",
  "prost",
  "reqwest 0.12.28",
@@ -5585,7 +5585,7 @@ version = "0.2.1"
 dependencies = [
  "arrow",
  "arrow-flight",
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "futures",
  "prost",
