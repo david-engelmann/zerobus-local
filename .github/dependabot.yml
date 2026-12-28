@@ -8,9 +8,14 @@ updates:
     commit-message:
       prefix: "deps"
     ignore:
-      # parquet is coupled to arrow 59 and deltalake 1.1; bump together when deltalake supports Arrow 60+.
+      # arrow & parquet are coupled to deltalake 1.1 (Arrow 59); bump together when deltalake supports Arrow 60+.
+      - dependency-name: "arrow"
+        versions: [">= 60.0.0"]
       - dependency-name: "parquet"
         versions: [">= 60.0.0"]
+      # jsonwebtoken 10+ introduces breaking API changes; evaluate in a dedicated PR.
+      - dependency-name: "jsonwebtoken"
+        versions: [">= 10.0.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -19,5 +24,8 @@ updates:
     groups:
       github-actions:
         patterns: ["*"]
+    ignore:
+      # Keep MSRV pin at 1.95.0 aligned with Cargo.toml rust-version.
+      - dependency-name: "dtolnay/rust-toolchain"
     commit-message:
       prefix: "ci"

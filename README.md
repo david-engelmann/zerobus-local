@@ -7,17 +7,18 @@
   <a href="https://crates.io/crates/zerobusd"><img src="https://img.shields.io/crates/v/zerobusd?style=flat-square&color=ff5a36" alt="crates.io" /></a>
   <a href="https://docs.rs/zerobus-frontends"><img src="https://img.shields.io/docsrs/zerobus-frontends?style=flat-square&label=docs.rs" alt="docs.rs" /></a>
   <a href="https://github.com/david-engelmann/zerobus-local/pkgs/container/zerobus-local"><img src="https://img.shields.io/badge/GHCR-linux%2Famd64-2dd4bf?style=flat-square" alt="GHCR Container" /></a>
-  <a href="https://david-engelmann.github.io/zerobus-local/demo.html"><img src="https://img.shields.io/badge/Interactive%20Demo-Live-f97316?style=flat-square" alt="Interactive Browser Demo" /></a>
+  <a href="https://zerobus.localhouse.dev/demo.html"><img src="https://img.shields.io/badge/Interactive%20Demo-Live-f97316?style=flat-square" alt="Interactive Browser Demo" /></a>
   <a href="https://github.com/david-engelmann/zerobus-local/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square" alt="License: MIT" /></a>
 </p>
 
 <p align="center">
-  <a href="https://david-engelmann.github.io/zerobus-local/"><strong>Product Site</strong></a> &middot;
-  <a href="https://david-engelmann.github.io/zerobus-local/demo.html"><strong>Interactive Demo</strong></a> &middot;
+  <a href="https://zerobus.localhouse.dev/"><strong>Product Site</strong></a> &middot;
+  <a href="https://zerobus.localhouse.dev/demo.html"><strong>Interactive Demo</strong></a> &middot;
   <a href="#60-second-quickstart">Quickstart</a> &middot;
   <a href="#drop-in-for-official-databricks-sdks">Official SDKs</a> &middot;
   <a href="#architecture">Architecture</a> &middot;
   <a href="#benchmarks">Benchmarks</a> &middot;
+  <a href="https://localhouse.dev"><strong>localhouse.dev</strong></a> &middot;
   <a href="https://github.com/david-engelmann/zerobus-local/blob/main/COMPATIBILITY.md">Compatibility</a> &middot;
   <a href="https://github.com/david-engelmann/zerobus-local/blob/main/ROADMAP.md">Roadmap</a>
 </p>
@@ -33,14 +34,14 @@
 ## See It in Action
 
 <p align="center">
-  <a href="https://david-engelmann.github.io/zerobus-local/demo.html">
+  <a href="https://zerobus.localhouse.dev/demo.html">
     <img src="https://raw.githubusercontent.com/david-engelmann/zerobus-local/main/docs/images/demo-walkthrough.gif" alt="Animated walkthrough: boot zerobusd, stream official Zerobus SDK records, query committed ACID Delta Lake with DuckDB" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://david-engelmann.github.io/zerobus-local/demo.html"><strong>&#9654; Launch the Interactive Browser Demo</strong></a> &nbsp;|&nbsp;
-  <a href="https://david-engelmann.github.io/zerobus-local/"><strong>Explore Product Site &rarr;</strong></a>
+  <a href="https://zerobus.localhouse.dev/demo.html"><strong>&#9654; Launch the Interactive Browser Demo</strong></a> &nbsp;|&nbsp;
+  <a href="https://zerobus.localhouse.dev/"><strong>Explore Product Site &rarr;</strong></a>
 </p>
 
 ---
@@ -147,7 +148,7 @@ SELECT * FROM delta_scan('./.zerobus-data/main/telemetry/events') LIMIT 10;
 Start `zerobusd serve` and open `http://127.0.0.1:8080/` for live KPIs, OAuth 2.0 sign-in, Unity Catalog table browsing/creation, interactive ingest testing, Rust/Python/`curl` snippets, and live fault injection:
 
 <p align="center">
-  <a href="https://david-engelmann.github.io/zerobus-local/demo.html">
+  <a href="https://zerobus.localhouse.dev/demo.html">
     <img src="https://raw.githubusercontent.com/david-engelmann/zerobus-local/main/docs/images/console-hero.png" alt="zerobusd live Web Console showing 42 committed rows, signed-in OAuth session, Unity Catalog tables, and Delta row preview" width="100%" />
   </a>
 </p>
@@ -159,7 +160,10 @@ Start `zerobusd serve` and open `http://127.0.0.1:8080/` for live KPIs, OAuth 2.
 ### Install
 
 ```bash
-# Prebuilt binary via cargo-binstall (Linux x86_64, macOS arm64/x86_64)
+# Fast SHA-256 verified prebuilt binary (Linux x86_64, macOS arm64/x86_64)
+curl -fsSL https://get.localhouse.dev/zerobusd | sh
+
+# Or prebuilt binary via cargo-binstall
 cargo binstall zerobusd
 
 # Container image (Linux x86_64, non-root, OCI-labeled)
@@ -333,14 +337,14 @@ See [DATABRICKS_CAPTURE.md](https://github.com/david-engelmann/zerobus-local/blo
 cargo run --bin zerobusd -- vcr-replay --fixtures tests/fixtures/live
 ```
 
-## Databricks Local-Testing Suite
+## Part of [localhouse.dev](https://localhouse.dev)
 
-Part of a small suite of offline-first Rust tools for testing lakehouse and Databricks workloads locally with zero cloud credentials:
+*LocalStack for the Modern Lakehouse* — offline-first Rust tools for testing Databricks, Delta Lake, and Iceberg workloads locally in CI with zero cloud credentials:
 
-- [`lakewatch-local`](https://github.com/david-engelmann/lakewatch-local) — Offline Detection-as-Code runtime, parser validator, Sigma compiler, and MITRE ATT&CK/ATLAS analyzer for Databricks Lakewatch.
-- [`opensharing-rs`](https://github.com/david-engelmann/opensharing-rs) — Native Rust server, async client, and CLI for the Linux Foundation OpenSharing v2 & Delta Sharing protocols.
-- [`icegauge`](https://github.com/david-engelmann/icegauge) — Multi-engine Apache Iceberg REST conformance suite and token-scrubbing VCR replay proxy.
-- [`pipesql-rs`](https://github.com/david-engelmann/pipesql-rs) — Native Rust compiler, dialect validator, formatter, and DataFusion runner for Databricks SQL Pipe Syntax (`|>`).
+- [`pipesql-rs`](https://pipesql.localhouse.dev) ([GitHub](https://github.com/david-engelmann/pipesql-rs)) — Native Rust compiler, dialect validator, formatter, DataFusion runner &amp; live WASM playground for Databricks SQL Pipe Syntax (`|>`).
+- [`opensharing-rs`](https://opensharing.localhouse.dev) ([GitHub](https://github.com/david-engelmann/opensharing-rs)) — Native Rust server, async client, and CLI for the Linux Foundation OpenSharing v2 &amp; Delta Sharing protocols.
+- [`icegauge`](https://icegauge.localhouse.dev) ([GitHub](https://github.com/david-engelmann/icegauge)) — Multi-engine Apache Iceberg REST conformance suite and token-scrubbing VCR replay proxy.
+- [`lakewatch-local`](https://lakewatch.localhouse.dev) ([GitHub](https://github.com/david-engelmann/lakewatch-local)) — Offline Detection-as-Code runtime, parser validator, Sigma compiler, and MITRE ATT&amp;CK/ATLAS analyzer for Databricks Lakewatch.
 
 ## CLI Exit Codes
 
