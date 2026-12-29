@@ -5,11 +5,17 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      cargo-minor-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     commit-message:
       prefix: "deps"
     ignore:
-      # arrow & parquet are coupled to deltalake 1.1 (Arrow 59); bump together when deltalake supports Arrow 60+.
+      # arrow, arrow-flight & parquet are coupled to deltalake 1.1 (Arrow 59); bump together when deltalake supports Arrow 60+.
       - dependency-name: "arrow"
+        versions: [">= 60.0.0"]
+      - dependency-name: "arrow-flight"
         versions: [">= 60.0.0"]
       - dependency-name: "parquet"
         versions: [">= 60.0.0"]
