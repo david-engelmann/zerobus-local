@@ -13,6 +13,11 @@ use tonic::transport::{
 use crate::config::TlsConfig;
 use crate::AuthError;
 
+#[allow(deprecated)]
+fn ring_provider() -> Arc<rustls::crypto::CryptoProvider> {
+    Arc::new(rustls::crypto::ring::default_provider())
+}
+
 /// Install the `ring` rustls crypto provider idempotently across threads/tests.
 #[allow(deprecated)]
 pub fn ensure_crypto_provider() {
@@ -139,20 +144,26 @@ impl TlsMaterial {
         let certs = parse_certs(&self.server_cert_pem)?;
         let key = parse_private_key(&self.server_key_pem)?;
 
+        let provider = ring_provider();
         let mut config = if self.require_client_cert {
             let mut roots = RootCertStore::empty();
             for ca in parse_certs(&self.ca_cert_pem)? {
                 roots.add(ca).map_err(|e| AuthError::Tls(e.to_string()))?;
             }
-            let verifier = WebPkiClientVerifier::builder(Arc::new(roots))
-                .build()
-                .map_err(|e| AuthError::Tls(e.to_string()))?;
-            ServerConfig::builder()
+            let verifier =
+                WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider.clone())
+                    .build()
+                    .map_err(|e| AuthError::Tls(e.to_string()))?;
+            ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .map_err(|e| AuthError::Tls(e.to_string()))?
                 .with_client_cert_verifier(verifier)
                 .with_single_cert(certs, key)
                 .map_err(|e| AuthError::Tls(e.to_string()))?
         } else {
-            ServerConfig::builder()
+            ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .map_err(|e| AuthError::Tls(e.to_string()))?
                 .with_no_client_auth()
                 .with_single_cert(certs, key)
                 .map_err(|e| AuthError::Tls(e.to_string()))?
@@ -171,7 +182,11 @@ impl TlsMaterial {
         for ca in parse_certs(&self.ca_cert_pem)? {
             roots.add(ca).map_err(|e| AuthError::Tls(e.to_string()))?;
         }
-        let builder = ClientConfig::builder().with_root_certificates(roots);
+        let provider = ring_provider();
+        let builder = ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|e| AuthError::Tls(e.to_string()))?
+            .with_root_certificates(roots);
         if present_client_cert {
             if let (Some(cert_pem), Some(key_pem)) = (&self.client_cert_pem, &self.client_key_pem) {
                 let certs = parse_certs(cert_pem)?;

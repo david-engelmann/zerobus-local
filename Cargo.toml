@@ -14,7 +14,7 @@ version = "0.2.1"
 edition = "2021"
 rust-version = "1.95.0"
 license = "MIT"
-homepage = "https://david-engelmann.github.io/zerobus-local/"
+homepage = "https://zerobus.localhouse.dev/"
 repository = "https://github.com/david-engelmann/zerobus-local"
 
 [workspace.dependencies]
@@ -55,7 +55,7 @@ rcgen = "0.13"
 chrono = { version = "0.4", features = ["serde"] }
 url = "2"
 uuid = { version = "1", features = ["v4"] }
-base64 = "0.22"
+base64 = "0.23"
 hex = "0.4"
 flate2 = "1.1"
 snap = "1.1"

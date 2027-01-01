@@ -22,6 +22,12 @@ updates:
       # jsonwebtoken 10+ introduces breaking API changes; evaluate in a dedicated PR.
       - dependency-name: "jsonwebtoken"
         versions: [">= 10.0.0"]
+      # object_store 0.14+ is coupled to deltalake 1.1; bump together when deltalake upgrades.
+      - dependency-name: "object_store"
+        versions: [">= 0.14.0"]
+      # rcgen 0.14+ introduces breaking API changes; evaluate in a dedicated PR.
+      - dependency-name: "rcgen"
+        versions: [">= 0.14.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
